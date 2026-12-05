@@ -1,0 +1,6 @@
+{
+  "name": "Scam-to-Cashout Response Network (SCRN)",
+  "description": "Fraud-investigation decision-support workbench using synthetic demo data to trace simulated scam-to-cashout trails, evaluate behavioral signals, and replay typology candidates.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
