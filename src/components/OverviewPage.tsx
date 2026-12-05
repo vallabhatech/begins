@@ -47,13 +47,13 @@ export function OverviewPage({
       <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <p className="text-xs font-mono text-slate-500">
-            SIMULATED OPERATIONS WORKBENCH · DEMO ENVIRONMENT
+            INVESTIGATION DESK / SCENARIO 01
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-            Scam-to-Cashout Investigation Overview
+            Follow the money after the first transfer
           </h1>
           <p className="mt-1 text-sm text-slate-600 max-w-2xl">
-            Assembles synthetic sender-to-recipient-to-cashout trails for human investigator review.
+            Trace a customer report through receiving accounts, onward movement and a cash-out attempt.
           </p>
         </div>
         <div className="text-xs text-slate-600 font-mono tabular-nums sm:text-right">
@@ -104,11 +104,11 @@ export function OverviewPage({
           className="lg:col-span-7 bg-white border border-slate-200 rounded-lg p-6 space-y-4"
         >
           <div className="flex items-center justify-between gap-2 text-xs text-slate-500 font-mono">
-            <span>DEMO SCENARIO · SEED-SCRN-01</span>
-            <span>SIMULATED DATA</span>
+            <span>SCENARIO 01 · RETAIL TRANSFER</span>
+            <span>SYNTHETIC CASE</span>
           </div>
           <h2 className="text-lg font-semibold text-slate-900">
-            Main Scenario: Victim-to-Recipient-to-Cash-Out Trail
+            A customer report, three receiving accounts, one cash-out attempt
           </h2>
           <p className="text-sm text-slate-600 leading-relaxed">
             Walks through Customer ••1842 sending a first-time {formatInrMinor(24500000)} transfer
@@ -142,7 +142,7 @@ export function OverviewPage({
           className="lg:col-span-5 bg-white border border-slate-200 rounded-lg p-6"
         >
           <div className="flex items-center justify-between pb-3 border-b border-slate-200">
-            <h2 className="text-base font-semibold text-slate-900">Recent Activity (Simulated)</h2>
+            <h2 className="text-base font-semibold text-slate-900">Recent case activity</h2>
             <button
               type="button"
               onClick={() => onNavigate('audit')}
@@ -179,10 +179,10 @@ export function OverviewPage({
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              Prioritized Investigation Queue Preview
+              Cases requiring analyst review
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              SIMULATED DATA · Review priority guides analyst triage, not automated verdicts.
+              Priority guides the review order; it is not a fraud finding.
             </p>
           </div>
           <button
