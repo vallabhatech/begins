@@ -269,7 +269,7 @@
 .sc-mobile-top .sc-icon-button { margin-right: 12px; border-color: rgba(235,241,234,.25); color: #e8eee8; }
 .sc-scrim { border: 0; background: rgba(12,27,24,.58); }
 
-@media (max-width: 640px) {
+@media (min-width: 1024px) {\n  .sc-topbar > div:first-child > .sc-icon-button { display: none; }\n}\n\n@media (max-width: 1023px) {\n  .sc-topbar > div:first-child > .sc-icon-button { display: inline-flex; }\n}\n\n@media (max-width: 640px) {
   .sc-notice { align-items: flex-start; flex-direction: column; gap: 3px; padding: 7px 14px; }
   .sc-notice-side { display: none; }
   .sc-topbar { padding: 8px 14px; }
