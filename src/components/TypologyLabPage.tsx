@@ -702,6 +702,9 @@ export function TypologyLabPage({
                           <span className="font-mono font-semibold text-slate-900">{vh.version}</span>
                           <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
                           <span className="text-slate-700">{vh.summary}</span>
+                          {vh.previous_conditions && <details><summary>Conditions in {vh.previous_version}</summary>
+                            <ul>{vh.previous_conditions.map((r, n) => <li key={n}>{r.field} {r.operator} {r.value}</li>)}</ul>
+                          </details>}
                         </div>
                         <span className="font-mono text-slate-500 tabular-nums shrink-0">
                           {vh.actor} · {fmt.localLabel}
@@ -720,3 +723,4 @@ export function TypologyLabPage({
     </div>
   );
 }
+

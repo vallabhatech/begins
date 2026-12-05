@@ -9,6 +9,7 @@ FROM python:3.12-slim-bookworm
 WORKDIR /app
 COPY --from=build /usr/local/bin/node /usr/local/bin/node
 COPY backend/requirements.txt .
+RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir -r requirements.txt
 COPY --from=build /app/dist dist
 COPY --from=build /app/backend backend

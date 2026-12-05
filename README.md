@@ -38,3 +38,9 @@ The API contract is visible at http://localhost:8000/docs. The frontend calls na
 - [Evaluation and demo plan](docs/EVALUATION_AND_DEMO.md)
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 
+
+## Recorded walkthrough
+
+On the five fixed cases, the two fan-out scenarios received urgent priority, the delayed report received elevated priority, and the clinic and shared-IP controls received standard priority. All signal references resolved to case evidence. In case 1042, the ATM attempt occurred 19 simulated minutes after the initial payment and appeared in the feed at 22 minutes 20 seconds. The later customer report arrived after the attempt. Case 4018 demonstrates a completed simulated withdrawal. The analyst can document its trail and disposition.
+
+A local API run assembled and retrieved case 1042 in 0.316 seconds using SQLite. This includes two HTTP requests and worker startup. It is a single measurement on synthetic fixtures.

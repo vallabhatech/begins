@@ -32,3 +32,25 @@ assert case["id"] in before["matched_case_ids"] and case["id"] not in after["mat
 assert len(call("listReplayRuns")) >= 2
 assert any(e["action"]=="Draft revised" for e in call("listAuditEvents"))
 print(json.dumps(dict(assembly_seconds=round(seconds,3),before=before,after=after),indent=2))
+
+from datetime import datetime
+expected = {
+    "victim-to-cashout": "Urgent Review",
+    "benign-lookalike": "Standard Review",
+    "shared-ip-noise": "Standard Review",
+    "delayed-incident-report": "Elevated Review",
+    "split-fanout-path": "Urgent Review",
+}
+for scenario, priority in expected.items():
+    item = call("runDemoScenario", scenario)["caseItem"]
+    assert item["review_priority"] == priority
+    details = call("getCaseDetail",item["id"])
+    evidence = {e["id"] for e in item["evidence_records"]}
+    assert all(signal["source_evidence_ids"] and set(signal["source_evidence_ids"]) <= evidence
+               for signal in item["signals"])
+    sender = max((t for t in details["transactions"] if t["from_account_id"] == item["primary_account_id"]),
+                 key=lambda t:t["amount_minor"])
+    for withdrawal in details["cashOuts"]:
+        delay = datetime.fromisoformat(withdrawal["observed_at"]) - datetime.fromisoformat(sender["event_time"])
+        print(item["id"], withdrawal["status"], "visible after", delay.total_seconds(), "fixture seconds")
+print("All five scenario priorities and all signal evidence references matched.")
