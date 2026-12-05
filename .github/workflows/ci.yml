@@ -38,3 +38,19 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+  investigation:
+    name: PostgreSQL investigation walkthrough
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test src/utils/scrnLogic.test.ts
+      - run: docker compose up --build -d
+      - run: curl --retry 20 --retry-delay 1 --retry-connrefused --fail http://localhost:8000/openapi.json > /dev/null
+      - run: python backend/check.py
+      - if: failure()
+        run: docker compose logs

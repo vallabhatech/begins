@@ -228,6 +228,8 @@ export interface TypologyCondition {
 }
 
 export interface TypologyVersionEntry {
+  previous_conditions?: TypologyCondition[];
+  previous_version?: string;
   version: string;
   timestamp: string;
   actor: string;
@@ -265,6 +267,7 @@ export interface ReplayWindowFixture {
 }
 
 export interface ReplayMetrics {
+  matched_case_ids?: string[];
   scenario_cases_surfaced: number;
   false_alerts_benign: number;
   queue_size: number;
@@ -357,3 +360,4 @@ export interface StartReplayRequest {
   candidate_detector_id: string;
   window_id: string;
 }
+

@@ -10,7 +10,7 @@ import {
   mapDispositionToCaseStatus,
   validateCandidateSubmission,
   validateDispositionInput,
-} from './scrnLogic';
+} from './scrnLogic.ts';
 import {
   CASHOUT_EVENTS,
   INCIDENT_REPORTS,
@@ -18,7 +18,7 @@ import {
   REPLAY_WINDOWS,
   TRANSACTIONS,
   buildCaseForScenario,
-} from '../data/mockScenarios';
+} from '../data/mockScenarios.ts';
 import type { Case, DemoScenarioId } from '../types/scrn';
 
 test('formatInrMinor formats integer paise cleanly in INR', () => {
@@ -104,3 +104,4 @@ test('computeDetectorMetricsForWindow compares baseline vs candidate determinist
   assert.ok(candidate.scenario_cases_surfaced >= baseline.scenario_cases_surfaced);
   assert.equal(candidate.evidence_reference_completeness_pct, 100);
 });
+

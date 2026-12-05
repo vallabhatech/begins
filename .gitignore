@@ -6,3 +6,7 @@ coverage/
 *.log
 .env*
 !.env.example
+
+backend/seed.json
+*.sqlite3
+__pycache__/

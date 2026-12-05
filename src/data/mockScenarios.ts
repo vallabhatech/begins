@@ -719,7 +719,7 @@ export const INCIDENT_REPORTS: IncidentReport[] = [
   },
 ];
 
-export function buildCaseForScenario(scenarioId: DemoScenarioId): Case {
+function caseTemplate(scenarioId: DemoScenarioId): Case {
   switch (scenarioId) {
     case 'victim-to-cashout':
       return {
@@ -1599,6 +1599,53 @@ export function buildCaseForScenario(scenarioId: DemoScenarioId): Case {
   }
 }
 
+// Features use only records attached to the case. Amounts are integer paise.
+export function caseFeatures(c: Case) {
+  const transfers = TRANSACTIONS.filter(t => c.transaction_ids.includes(t.id));
+  const first = transfers.filter(t => t.from_account_id === c.primary_account_id)
+    .sort((a,b) => b.amount_minor - a.amount_minor)[0];
+  const start = Date.parse(first.event_time);
+  const minutes = (date: string) => (Date.parse(date) - start) / 60000;
+  const onward = transfers.filter(t => t.from_account_id === first.to_account_id && minutes(t.event_time) >= 0);
+  const ratio = (limit: number) => 100 * onward.filter(t => minutes(t.event_time) <= limit)
+    .reduce((sum,t) => sum + t.amount_minor, 0) / first.amount_minor;
+  const cash = CASHOUT_EVENTS.find(e => c.cashout_ids.includes(e.id));
+  const report = INCIDENT_REPORTS.find(e => c.incident_report_ids.includes(e.id));
+  const device = DEVICES[c.device_ids[0]];
+  const beneficiary = Object.values(COUNTERPARTIES).find(cp => cp.account_id === first.to_account_id);
+  const values: Record<string, number | undefined> = {
+    amount_minor: first.amount_minor,
+    amount_vs_90d_median: first.amount_minor / CUSTOMERS[c.customer_id].typical_ticket_minor,
+    recipient_prior_tx_count: beneficiary?.is_new_beneficiary ? 0 : undefined,
+    device_age_hours: device ? -minutes(device.first_seen_utc) / 60 : undefined,
+    recipient_onward_ratio_30m: ratio(30), prior_recipient_onward_ratio_60m: ratio(60),
+    incident_report_delay_hours: report && report.delay_minutes / 60,
+    fanout_branch_count: new Set(onward.map(t => t.to_account_id)).size,
+    downstream_cashout_or_device_link: cash ? minutes(cash.event_time) : undefined,
+  };
+  return {values, first, cash};
+}
+
+export function buildCaseForScenario(id: DemoScenarioId): Case {
+  const c = caseTemplate(id);
+  if (id === 'victim-to-cashout') {
+    c.evidence_records.push({
+      id: 'EV-1042-PRIOR', case_id: c.id, category: 'observed', title: 'Receiving account appeared in an earlier review',
+      detail: 'Account ••4118 was recorded in fictional intake INTAKE-017. The earlier review has no confirmed outcome.',
+      source_ref: 'INTAKE-017', event_time: '2026-12-01T08:00:00Z', observed_at: '2026-12-01T08:00:00Z',
+      is_cross_institution: true, is_simulated: true
+    });
+  }
+  const {values, cash} = caseFeatures(c);
+  const branches = values.fanout_branch_count ?? 0;
+  c.review_priority = cash && branches >= 2 ? 'Urgent Review' :
+    (values.recipient_onward_ratio_30m ?? 0) >= 65 ? 'Elevated Review' : 'Standard Review';
+  c.top_evidence_reasons.unshift(cash && branches >= 2 ? 'Multiple onward recipients and a recorded cash-out event' :
+    c.review_priority === 'Elevated Review' ? 'At least 65% forwarded within 30 minutes' :
+    'Rapid onward movement threshold was not reached');
+  return c;
+}
+
 export function buildEventLogForScenario(scenarioId: DemoScenarioId): SimulatedEventLogItem[] {
   const c = buildCaseForScenario(scenarioId);
   const items: SimulatedEventLogItem[] = [];
@@ -1840,3 +1887,4 @@ export function createInitialSeedState(): ScrnStoreState {
     last_reset_at: '2026-12-05T08:00:00Z',
   };
 }
+

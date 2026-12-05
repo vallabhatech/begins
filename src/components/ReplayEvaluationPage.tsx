@@ -28,7 +28,8 @@ export function ReplayEvaluationPage({
   const [progressPct, setProgressPct] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const activeRun = replayRuns[0] ?? null;
+  const [selectedRun, setSelectedRun] = useState('');
+  const activeRun = replayRuns.find(run => run.id === selectedRun) ?? replayRuns[0];
   const selectedWindow = REPLAY_WINDOWS.find((w) => w.id === windowId) ?? REPLAY_WINDOWS[0];
 
   const handleRunReplay = async () => {
@@ -44,6 +45,7 @@ export function ReplayEvaluationPage({
         window_id: windowId,
       });
       setProgressPct(100);
+      setSelectedRun('');
       await onReplayCompleted();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Replay failed.');
@@ -170,6 +172,9 @@ export function ReplayEvaluationPage({
       </section>
 
       {/* Comparison Results */}
+      {replayRuns.length > 1 && <label>Saved comparison <select value={activeRun.id} onChange={e => setSelectedRun(e.target.value)}>
+        {replayRuns.map(run => <option key={run.id} value={run.id}>{run.ran_at} · {run.candidate_detector_id}</option>)}
+      </select></label>}
       {activeRun ? (
         <section aria-label="Replay comparison results" className="bg-white border border-slate-200 rounded-lg overflow-hidden">
           <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
@@ -188,7 +193,8 @@ export function ReplayEvaluationPage({
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <ul className="px-4 py-2 text-sm">{activeRun.notes.map(note => <li key={note}>{note}</li>)}</ul>
+              <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-medium text-slate-600">
                   <th className="py-3 px-6">Metric (Computed from Scenario Fixtures)</th>
@@ -272,7 +278,7 @@ export function ReplayEvaluationPage({
           <span>Methodology & Limitations Caveat</span>
         </div>
         <p className="leading-relaxed">
-          All replay comparisons above are computed deterministically from a small set of synthetic
+          Structured conditions execute together. Free-text exclusions and evidence requirements are analyst review notes. All replay comparisons above are computed deterministically from a small set of synthetic
           scenario fixtures. These numbers are scenario-specific illustrations for workflow
           evaluation and are <strong>not</strong> evidence of real-bank precision, recall, fraud
           accuracy, or money recovered/saved. Shadow Mode replay performs zero live enforcement.
@@ -281,3 +287,4 @@ export function ReplayEvaluationPage({
     </div>
   );
 }
+

@@ -1,3 +1,4 @@
+import { caseFeatures, EVALUATION_GROUND_TRUTH } from '../data/mockScenarios.ts';
 import type {
   Case,
   CaseStatus,
@@ -230,100 +231,35 @@ export function validateCandidateSubmission(
   return { valid: true };
 }
 
-const SCENARIO_IS_BENIGN: Record<DemoScenarioId, boolean> = {
-  'victim-to-cashout': false,
-  'benign-lookalike': true,
-  'shared-ip-noise': true,
-  'delayed-incident-report': false,
-  'split-fanout-path': false,
-};
-
-const SCENARIO_LATENCY_MINUTES: Record<DemoScenarioId, number> = {
-  'victim-to-cashout': 12,
-  'benign-lookalike': 1,
-  'shared-ip-noise': 2,
-  'delayed-incident-report': 845,
-  'split-fanout-path': 17,
-};
-
 export function computeDetectorMetricsForWindow(
-  detector: TypologyCandidate,
-  windowFixture: ReplayWindowFixture,
-  allCasesByScenario: Record<DemoScenarioId, Case>
+  detector: TypologyCandidate, windowFixture: ReplayWindowFixture, cases: Record<DemoScenarioId, Case>
 ): ReplayMetrics {
-  const hasOnwardVelocity = detector.conditions.some(
-    (c) =>
-      c.field.includes('onward') ||
-      c.field.includes('cashout') ||
-      c.field.includes('fan') ||
-      c.field.includes('delay')
-  );
-  const hasBenignExclusion = detector.exclusions.some(
-    (ex) =>
-      ex.toLowerCase().includes('healthcare') ||
-      ex.toLowerCase().includes('merchant') ||
-      ex.toLowerCase().includes('nat') ||
-      ex.toLowerCase().includes('shared')
-  );
-  const handlesDelayedReport = detector.conditions.some((c) => c.field.includes('delay')) ||
-    detector.id === 'CAND-204';
-
-  let surfacedCases = 0;
-  let falseAlertsBenign = 0;
-  let latencySum = 0;
-  let latencyCount = 0;
-  let totalSignals = 0;
-  let signalsWithEvidence = 0;
-
-  for (const scenarioId of windowFixture.scenario_ids) {
-    const scenarioCase = allCasesByScenario[scenarioId];
-    const isBenign = SCENARIO_IS_BENIGN[scenarioId];
-
-    let triggers = false;
-    if (detector.id === 'CAND-BASE-01') {
-      // Baseline triggers on high-value + new device (misses delayed report without new device, triggers benign lookalike)
-      triggers = scenarioId === 'victim-to-cashout' || scenarioId === 'benign-lookalike' || scenarioId === 'split-fanout-path';
-    } else if (isBenign) {
-      // Candidate triggers false alert on benign only if it lacks benign exclusions
-      if (scenarioId === 'benign-lookalike') {
-        triggers = !hasBenignExclusion && !hasOnwardVelocity;
-      } else if (scenarioId === 'shared-ip-noise') {
-        triggers = !hasBenignExclusion && !hasOnwardVelocity;
-      }
-    } else {
-      if (scenarioId === 'delayed-incident-report') {
-        triggers = handlesDelayedReport;
-      } else {
-        triggers = hasOnwardVelocity || detector.conditions.length >= 1;
-      }
-    }
-
-    if (triggers) {
-      surfacedCases += 1;
-      if (isBenign) {
-        falseAlertsBenign += 1;
-      } else {
-        latencySum += SCENARIO_LATENCY_MINUTES[scenarioId];
-        latencyCount += 1;
-      }
-      for (const sig of scenarioCase.signals) {
-        totalSignals += 1;
-        if (sig.source_evidence_ids.length > 0) {
-          signalsWithEvidence += 1;
-        }
-      }
+  const matches: string[] = [];
+  const latency: number[] = [];
+  let benign = 0, supported = 0, signals = 0;
+  for (const id of windowFixture.scenario_ids) {
+    const c = cases[id];
+    const {values, first} = caseFeatures(c);
+    const matched = detector.conditions.length > 0 && detector.conditions.every(rule => {
+      const actual = values[rule.field];
+      const threshold = rule.value.match(/-?\d+(?:\.\d+)?/);
+      if (actual == null || !threshold) return false;
+      const n = Number(threshold[0]);
+      if (rule.operator === 'Present within' || (rule.field === 'downstream_cashout_or_device_link' && rule.value.startsWith('Present'))) return actual >= 0 && actual <= n;
+      if (rule.operator === '>=') return actual >= n;
+      if (rule.operator === '<=') return actual <= n;
+      return rule.operator === '==' && actual === n;
+    });
+    if (!matched) continue;
+    matches.push(c.id);
+    if (EVALUATION_GROUND_TRUTH[id].evaluation_label !== 'Simulated Scam-to-Cashout Chain') benign++;
+    else latency.push((Date.parse(c.created_at) - Date.parse(first.event_time)) / 60000);
+    for (const signal of c.signals) {
+      signals++;
+      if (signal.source_evidence_ids.length && signal.source_evidence_ids.every(ref => c.evidence_records.some(e => e.id === ref))) supported++;
     }
   }
-
-  const evidenceCompleteness =
-    totalSignals > 0 ? Math.round((signalsWithEvidence / totalSignals) * 100) : 100;
-
-  return {
-    scenario_cases_surfaced: surfacedCases,
-    false_alerts_benign: falseAlertsBenign,
-    queue_size: surfacedCases,
-    event_to_case_latency_minutes: latencyCount > 0 ? Math.round(latencySum / latencyCount) : null,
-    evidence_reference_completeness_pct: evidenceCompleteness,
-    is_computed_from_fixtures: true,
-  };
+  return {matched_case_ids: matches, scenario_cases_surfaced: matches.length, queue_size: matches.length,
+    false_alerts_benign: benign, event_to_case_latency_minutes: latency.length ? Math.round(latency.reduce((a,b) => a+b,0)/latency.length) : null,
+    evidence_reference_completeness_pct: signals ? Math.round(100*supported/signals) : 0, is_computed_from_fixtures: true};
 }

@@ -1,0 +1,23 @@
+services:
+  desk:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      DATABASE_URL: postgresql://scrn:synthetic@db:5432/scrn
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: scrn
+      POSTGRES_USER: scrn
+      POSTGRES_PASSWORD: synthetic
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scrn"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes: ["cases:/var/lib/postgresql/data"]
+volumes:
+  cases:

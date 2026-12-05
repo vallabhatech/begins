@@ -1,28 +1,33 @@
 # Scam-to-Cashout Response Network
 
 **Challenge:** Virtusa Jatayu Season 6 — Use Case 2: Forward Deployed Engineering, Behavioral Fraud Intelligence  
-**Status:** Planning and architecture only. No working detector or banking integration is claimed.
+## Run the investigation desk locally
 
-## The problem
+Install Docker with Compose, clone this repository, and run:
 
-A person can be deceived into sending money to a recipient account. The recipient may forward the funds through other accounts or withdraw cash before the victim reports the incident. A transaction viewed alone can look ordinary; the sequence and connections can reveal a more urgent pattern.
+```sh
+docker compose up --build
+```
 
-## The proposed product
+Open http://localhost:8000. FastAPI serves the built React app and runs the same TypeScript investigation rules used by the public Vercel demo. PostgreSQL stores the shared local workspace in a named volume. The public demo stores each visitor's work in their browser. The local stack is intended for a single trusted analyst on a laptop.
 
-A decision-support workbench for fraud investigators that connects suspicious payment and recipient-side activity into an evidence-backed case. It helps investigators review a scam-to-mule-to-cash-out path quickly and test new detection patterns against historical or simulated activity.
+## Demonstrate one investigation
 
-It augments existing fraud operations. It does not replace payment systems, guarantee recovery, automatically accuse customers, freeze accounts, or reverse transfers.
+1. Open Operations desk and run the main scenario. Open case SCRN-CASE-1042. Compare the initial transfer with the two onward transfers, then inspect the withdrawal attempt on account ending 4118.
+2. Compare event and observation times. Inspect the evidence for an earlier intake involving the receiving account. Review hypotheses and unavailable records before choosing a disposition. Geographic inconsistency requires reliable location history, which these fixtures lack.
+3. Escalate the case with a rationale. Open Activity record and find the decision. Reload to confirm persistence.
+4. In Typology lab create a draft with one condition, onward fan-out recipient count at least 2. Run it against the full five-fixture window. Change the threshold to 3, save, and repeat. Use Saved comparison to inspect earlier runs and detector versions.
+5. Use Reset data to restore the synthetic workspace. Each reset clears reviewer changes and replay history.
 
-## Prototype goals
+## Evaluate
 
-- Synthetic, reproducible activity across simulated institutions.
-- Behavioral, sequence, and entity-link signals for a defined scam-to-cash-out scenario.
-- Cases that group related alerts and display evidence and timestamps.
-- Human-reviewed dispositions with an audit trail.
-- Candidate detection authoring and replay against a separate time window.
-- Honest evaluation of detection, false alerts, and event-to-case latency.
+Run `python backend/check.py` against a **disposable running local workspace**. It resets the demo, checks the transfer chain and disposition, compares replay results, and prints elapsed assembly time. CI runs the same check with PostgreSQL. Fixture reference labels cover three simulated scam chains and two controls. Rule evaluation uses numerical evidence before reading evaluation labels. The typical ticket is a seeded proxy for the customer median. Cash-out timing comes from fixture timestamps. Text exclusions and evidence requirements are reviewer annotations.
 
-Cross-institution visibility and real intervention require authorized data sharing and bank-controlled processes. The local prototype will simulate those boundaries; it will not connect to live accounts.
+To measure human review time, give a reviewer the same raw events and ask them to identify the onward accounts, withdrawal status and evidence IDs. Record elapsed time and correctness, then repeat with the desk on a comparable unseen case. No timed human comparison has been collected.
+
+## Architecture
+
+The API contract is visible at http://localhost:8000/docs. The frontend calls named workbench operations under `/api/workbench/`. FastAPI serializes each read or mutation inside a database transaction. A short-lived Node worker executes the shared rules. The database keeps ordered case, candidate, replay and audit records, plus the synthetic entity and transaction catalog. Evidence and account links are embedded in each case. This layout favors reproducibility on five small scenarios. Performance at bank volumes has not been evaluated.
 
 ## Documentation
 
@@ -33,8 +38,3 @@ Cross-institution visibility and real intervention require authorized data shari
 - [Evaluation and demo plan](docs/EVALUATION_AND_DEMO.md)
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 
-## Local experience target
-
-The intended developer experience is one documented local command to start the application, load a deterministic demo scenario, inspect a case, replay a candidate detector, and reset the data. This is a target, not available yet.
-
-**Core principle:** Connect the money trail. Show the evidence. Help the authorized investigator act in time.

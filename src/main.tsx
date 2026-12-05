@@ -2,4 +2,8 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+import {initializeWorkbench} from './services/scrnApi';
+
+const root = createRoot(document.getElementById('root')!);
+initializeWorkbench().then(() => root.render(<App />)).catch(() => root.render(<p>Cannot reach the investigation API. Restart the local stack and reload.</p>));
+
