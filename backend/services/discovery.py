@@ -77,14 +77,25 @@ def detail(events, home, case, hours=24):
     rows = sorted(related.values(), key=lambda e: (e["observed_at"], e["tx_id"]))
     # A historical event behind a later-received bridge becomes visible only when
     # the whole path is supported. Propagate the latest receipt along each path.
-    from .case_assembler import sender, recipient
+    from .case_assembler import sender, recipient, allocation, DAY
     from itertools import groupby
 
     seed = index[case["seed"]]
-    visible_at = {k: index[k]["observed_at"] for k in case["evidence"]}
+    account = sender(seed)
+    receipt = seconds(seed["observed_at"])
+    prior = [
+        (seconds(e["observed_at"]), e)
+        for e in events
+        if account in (sender(e), recipient(e))
+        and receipt - 30 * DAY <= seconds(e["observed_at"]) < receipt
+    ]
+    attribution = allocation(prior, account, seed, index[case["attribution_source"]])
+    visible_at = {k: (index[k]["observed_at"], 0) for k in case["evidence"]}
     downstream = {case["seed"]}
     for reverse in (False, True):
-        reachable = {sender(seed) if reverse else recipient(seed): seed["observed_at"]}
+        reachable = {
+            sender(seed) if reverse else recipient(seed): (seed["observed_at"], 0)
+        }
         ordered = sorted(
             trail, key=lambda e: (e["event_time"], e["tx_id"]), reverse=reverse
         )
@@ -103,7 +114,8 @@ def detail(events, home, case, hours=24):
                 )
                 if a not in reachable:
                     continue
-                at = max(e["observed_at"], reachable[a])
+                anchor_time, depth = reachable[a]
+                at = (max(e["observed_at"], anchor_time), depth + 1)
                 key = e["tx_id"]
                 if not reverse:
                     downstream.add(key)
@@ -111,8 +123,8 @@ def detail(events, home, case, hours=24):
                 arrivals[b] = min(arrivals.get(b, at), at)
             for b, at in arrivals.items():
                 reachable[b] = min(reachable.get(b, at), at)
-    rows = [{**e, "linked_at": visible_at[e["tx_id"]]} for e in rows]
-    rows.sort(key=lambda e: (e["linked_at"], e["observed_at"], e["tx_id"]))
+    rows.sort(key=lambda e: (visible_at[e["tx_id"]], e["observed_at"], e["tx_id"]))
+    rows = [{**e, "linked_at": visible_at[e["tx_id"]][0]} for e in rows]
     withdrawals = [
         e
         for e in rows
@@ -121,6 +133,7 @@ def detail(events, home, case, hours=24):
     ]
     return {
         **case,
+        "attribution": attribution,
         "events": rows,
         "external_banks": sorted(
             {b for e in rows for b in (e["from_bank"], e["to_bank"]) if b != home}

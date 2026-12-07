@@ -3,13 +3,15 @@
 from collections import defaultdict, deque, Counter
 from datetime import datetime
 from decimal import Decimal
-from itertools import groupby
+from itertools import groupby, chain
+from functools import lru_cache
 from math import nextafter, inf
 from statistics import mean, pstdev
 
 DAY = 86400
 
 
+@lru_cache(maxsize=65536)
 def seconds(ts):
     return datetime.fromisoformat(ts).timestamp()
 
@@ -36,7 +38,7 @@ def profile(history, t, account):
     outflow = Decimal(0)
     oldest = t
     for clock, e in history:
-        if clock >= t or clock < t - 30 * DAY:
+        if clock >= t or clock < t - 30 * DAY or sender(e) == recipient(e):
             continue
         oldest = min(oldest, clock)
         inbound = recipient(e) == account
@@ -62,7 +64,9 @@ def profile(history, t, account):
     z = (burst - mean(counts)) / max(1, pstdev(counts)) if days >= 3 else None
     return {
         "rolling_30d_inflow_count": sum(
-            recipient(e) == account and t - 30 * DAY <= clock < t
+            sender(e) != recipient(e)
+            and recipient(e) == account
+            and t - 30 * DAY <= clock < t
             for clock, e in history
         ),
         "rolling_30d_outflow_ratio": float(outflow / inflow) if inflow else None,
@@ -150,6 +154,7 @@ def allocation(history, account, seed, credit):
 
 def analyze(events):
     history = defaultdict(deque)
+    event_windows = defaultdict(list)
     profiles = {}
     scored = {}
     alerts = []
@@ -157,17 +162,32 @@ def analyze(events):
     for observed, group in groupby(order, key=lambda e: e["observed_at"]):
         t = seconds(observed)
         batch = list(group)
+        batch_profiles = {}
         # Equal receipt times have no reliable intra-batch order.
         for e in batch:
             account = sender(e)
             past = history[account]
             while past and past[0][0] < t - 30 * DAY:
                 past.popleft()
-            p = profile(past, t, account)
             end = seconds(e["event_time"])
+            slot = int(end // 1800)
+            # Look up past arrivals by occurrence window; delayed records may
+            # belong to an older slot than the current receipt.
+            window = sorted(
+                (
+                    r
+                    for r in chain(
+                        event_windows.get((account, slot - 1), ()),
+                        event_windows.get((account, slot), ()),
+                    )
+                    if end - 1800 <= seconds(r["event_time"]) <= end
+                    and seconds(r["observed_at"]) >= t - 30 * DAY
+                ),
+                key=lambda r: (r["observed_at"], r["tx_id"]),
+            )
             credits = [
                 r
-                for clock, r in past
+                for r in window
                 if recipient(r) == account
                 and sender(r) != account
                 and end - 1800 <= seconds(r["event_time"]) <= end
@@ -175,7 +195,7 @@ def analyze(events):
             start = min_time(credits) if credits else None
             debits = [
                 r
-                for clock, r in past
+                for r in window
                 if start
                 and sender(r) == account
                 and recipient(r) != account
@@ -189,7 +209,10 @@ def analyze(events):
                 else 0.0
             )
             fixed = paid > 0 and ratio >= 0.65
-            deviation = p["fan_in_z"]
+            if fixed and account not in batch_profiles:
+                batch_profiles[account] = profile(past, t, account)
+            p = batch_profiles.get(account)
+            deviation = p["fan_in_z"] if p else None
             changed = fixed and deviation is not None and deviation > 3
             # Scores provide an ordering within each threshold band, including cold starts.
             score1 = int(fixed) + min(ratio, 1)
@@ -212,7 +235,6 @@ def analyze(events):
                         "profile": p,
                         "evidence": [r["tx_id"] for r in credits + debits]
                         + [e["tx_id"]],
-                        "attribution": allocation(past, account, e, credits[0]),
                         "attribution_source": credits[0]["tx_id"],
                         "score": score2,
                     }
@@ -220,6 +242,7 @@ def analyze(events):
         for e in batch:
             for acct in {sender(e), recipient(e)}:
                 history[acct].append((t, e))
+                event_windows[(acct, int(seconds(e["event_time"]) // 1800))].append(e)
     if order:
         end = nextafter(seconds(order[-1]["observed_at"]), inf)
         profiles = {acct: profile(past, end, acct) for acct, past in history.items()}

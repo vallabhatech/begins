@@ -2,7 +2,7 @@ import ledger from "../../backend/services/ledger.py?raw";
 import assembler from "../../backend/services/case_assembler.py?raw";
 import discovery from "../../backend/services/discovery.py?raw";
 
-const indexURL = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+const indexURL = new URL("/runtime/pyodide-0.27.7/",self.location.origin).href;
 async function start() {
   const { loadPyodide } = await import(
     /* @vite-ignore */ indexURL + "pyodide.mjs"

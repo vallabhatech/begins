@@ -47,7 +47,7 @@ class LedgerTest(unittest.TestCase):
         self.assertEqual(
             self.profiles[("A", "Clinic", "INR")]["rolling_30d_inflow_count"], 8
         )
-        a = self.seed["attribution"]
+        a = detail(self.events, "A", self.seed)["attribution"]
         self.assertEqual(a["min_tainted_share"], 0)
         self.assertEqual(a["max_tainted_share"], 0.225)
         self.assertAlmostEqual(a["pro_rata_share"], 45000 / 245100)
@@ -93,8 +93,24 @@ class LedgerTest(unittest.TestCase):
         n2, _ = collect(self.events + n1, second, "A", "B", "2025-05-08T18:00:00Z")
         trail = detail(self.events + n1 + n2, "A", self.seed)
         row = next(r for r in trail["events"] if r["tx_id"] == "B-ATM-1")
+        ids = [r["tx_id"] for r in trail["events"]]
+        self.assertLess(ids.index("B-BRIDGE"), ids.index("B-ATM-1"))
         self.assertLess(row["observed_at"], row["linked_at"])
         self.assertEqual(row["linked_at"], n2[0]["observed_at"])
+
+    def test_alert_after_cashout(self):
+        late = [
+            (
+                dict(e, observed_at="2025-05-08T17:30:00.000000+00:00")
+                if e["tx_id"] == "ONWARD-1"
+                else e
+            )
+            for e in self.events
+        ]
+        new, _ = collect(late, PARTNER, "A", "B", RESPONSE)
+        c = next(c for c in discover(late + new, "A")[0] if c["seed"] == "ONWARD-1")
+        d = detail(late + new, "A", c)
+        self.assertEqual(d["cashouts"][0]["lead_seconds"], -660)
 
     def test_currency_scope_and_zero(self):
         change = [

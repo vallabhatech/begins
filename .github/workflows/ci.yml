@@ -31,13 +31,21 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Typecheck
         run: npm run lint
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Exercise the production browser bundle
+        run: |
+          python -m pip install playwright==1.62.0
+          python -m playwright install --with-deps chromium
+          npm run preview -- --port 8821 --host 127.0.0.1 &
+          curl --retry 10 --retry-delay 1 --retry-all-errors --fail http://127.0.0.1:8821/ingest > /dev/null
+          python backend/check_browser.py
 
   investigation:
     name: PostgreSQL investigation walkthrough

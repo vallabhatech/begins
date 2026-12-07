@@ -1,0 +1,171 @@
+{
+  "source_sha256": "b19d39f515523373f991b689c07e11e7b0b95c17a2c27a87d91584ae16c5b040",
+  "bank": "070",
+  "cohort": "first SHA-256 byte of home account < 8",
+  "rows": 16540,
+  "sampled_debits": 16426,
+  "sampled_accounts_with_debits": 1,
+  "splits": "Sep 1\u20135 warmup; Sep 6\u20137 validation; Sep 8 onward test. No threshold tuning.",
+  "scope": "All observable source rows involving sampled accounts. Rank only their debits; labels used after scoring.",
+  "validation": {
+    "fixed": {
+      "population": 3642,
+      "known_positive": 6,
+      "unknown": 0,
+      "top_20": {
+        "reviewed": 20,
+        "known": 20,
+        "illicit": 0,
+        "precision_among_known": 0.0,
+        "confirmed_yield": 0.0
+      },
+      "top_50": {
+        "reviewed": 50,
+        "known": 50,
+        "illicit": 0,
+        "precision_among_known": 0.0,
+        "confirmed_yield": 0.0
+      },
+      "recall_at_5pct": 0.16666666666666666,
+      "five_percent_budget": 183,
+      "known_false_positives": [
+        {
+          "id": "ibm-001f86ae57dc0f09c13b0d92f1b97f585a3241d357a87686a99a306111787f7b-1",
+          "score": 0.0,
+          "rank": 1,
+          "reference_rank": null
+        },
+        {
+          "id": "ibm-0044be79889031bfbc0ec56fda34a63306fd5ce1fd54d287b1febc3e32f934ec-1",
+          "score": 0.0,
+          "rank": 2,
+          "reference_rank": null
+        }
+      ],
+      "degraded_miss": null,
+      "threshold_alerts": 0,
+      "labeled_alerts": 0
+    },
+    "behavioral": {
+      "population": 3642,
+      "known_positive": 6,
+      "unknown": 0,
+      "top_20": {
+        "reviewed": 20,
+        "known": 20,
+        "illicit": 0,
+        "precision_among_known": 0.0,
+        "confirmed_yield": 0.0
+      },
+      "top_50": {
+        "reviewed": 50,
+        "known": 50,
+        "illicit": 0,
+        "precision_among_known": 0.0,
+        "confirmed_yield": 0.0
+      },
+      "recall_at_5pct": 0.16666666666666666,
+      "five_percent_budget": 183,
+      "known_false_positives": [
+        {
+          "id": "ibm-001f86ae57dc0f09c13b0d92f1b97f585a3241d357a87686a99a306111787f7b-1",
+          "score": 0.0,
+          "rank": 1,
+          "reference_rank": 1
+        },
+        {
+          "id": "ibm-0044be79889031bfbc0ec56fda34a63306fd5ce1fd54d287b1febc3e32f934ec-1",
+          "score": 0.0,
+          "rank": 2,
+          "reference_rank": 2
+        }
+      ],
+      "degraded_miss": null,
+      "threshold_alerts": 0,
+      "labeled_alerts": 0
+    }
+  },
+  "test": {
+    "fixed": {
+      "population": 4719,
+      "known_positive": 9,
+      "unknown": 0,
+      "top_20": {
+        "reviewed": 20,
+        "known": 20,
+        "illicit": 0,
+        "precision_among_known": 0.0,
+        "confirmed_yield": 0.0
+      },
+      "top_50": {
+        "reviewed": 50,
+        "known": 50,
+        "illicit": 0,
+        "precision_among_known": 0.0,
+        "confirmed_yield": 0.0
+      },
+      "recall_at_5pct": 0.0,
+      "five_percent_budget": 236,
+      "known_false_positives": [
+        {
+          "id": "ibm-0011598e51dc9508cc67e9c95eb384abb1d6450717fb5d6360ed333fa8b5bfca-1",
+          "score": 2.0,
+          "rank": 1,
+          "reference_rank": null
+        },
+        {
+          "id": "ibm-0036c34379b8f852f2e7ea57ac40cf5ea66b3152c41ebf2ed489638eff556cff-1",
+          "score": 2.0,
+          "rank": 2,
+          "reference_rank": null
+        }
+      ],
+      "degraded_miss": null,
+      "threshold_alerts": 1536,
+      "labeled_alerts": 3
+    },
+    "behavioral": {
+      "population": 4719,
+      "known_positive": 9,
+      "unknown": 0,
+      "top_20": {
+        "reviewed": 20,
+        "known": 20,
+        "illicit": 0,
+        "precision_among_known": 0.0,
+        "confirmed_yield": 0.0
+      },
+      "top_50": {
+        "reviewed": 50,
+        "known": 50,
+        "illicit": 0,
+        "precision_among_known": 0.0,
+        "confirmed_yield": 0.0
+      },
+      "recall_at_5pct": 0.0,
+      "five_percent_budget": 236,
+      "known_false_positives": [
+        {
+          "id": "ibm-0bb80cd6c1eedd0273134d543bba4a712d6c04c0693cde62a43dd0027312bf5d-1",
+          "score": 6.5,
+          "rank": 1,
+          "reference_rank": 70
+        },
+        {
+          "id": "ibm-1fe42c3dfdac56af52cf90a9a61619c575f3ae4672a94ef4d3fa4dd9c86ac677-1",
+          "score": 6.5,
+          "rank": 2,
+          "reference_rank": 186
+        }
+      ],
+      "degraded_miss": {
+        "id": "ibm-2d49431f195a2d6a9c246f356efa8fc6207c2d727c24ad00d94abc8d2b230697-1",
+        "score": 2.0377964473009227,
+        "rank": 1493,
+        "reference_rank": 246
+      },
+      "threshold_alerts": 41,
+      "labeled_alerts": 0
+    }
+  }
+}

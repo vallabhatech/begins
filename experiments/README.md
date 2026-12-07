@@ -24,6 +24,12 @@ OPENBLAS_NUM_THREADS=1 python -m experiments.bank_history /data/HI-Small_Trans.c
 
 **Failure audit.** At the 3,376-review cutoff, graph-ranked transactions 196269119 (rank 1,341) and 106364923 (rank 1,680) were labeled licit. Transaction 73042467, labeled illicit, moved from rank 22,187 to 51,645. Both models missed it, and graph context pushed it farther down. The release provides no reliable merchant or payroll identities for explaining these cases. The IBM 10k result includes two specific negatively labeled debits with maximum fixed score. Use the published IDs to reproduce individual decisions. These benchmarks measure labeled laundering or illicit Bitcoin activity. Indian scam detection, intervention latency and recovered rupees require different evidence.
 
+## Multi-day check
+
+The 10,000-row slice is too short to evaluate historical profiles. We therefore retained all transactions touching a deterministic sample of home accounts, including their low-value history. September 1–5 supplies warmup, September 6–7 is validation, and September 8 onward is held out. The sample from bank 070 comprised 16,540 rows but only one sampled account with debits. It is a concentrated stress test. Of nine labeled test debits, V1 caught three in 1,536 threshold alerts and V2 caught zero in 41 alerts. Both had zero confirmed hits in the first 50 reviews. Fewer alerts alone would have obscured the three losses. We subsequently ran the same selection and thresholds with `--bank 001` to check coverage at another institution. This second bank is exploratory. It supplied 3,440 records across 62 sampled accounts with debits. The 678 test debits had no labeled positives, so recall is undefined. V1 raised 25 threshold alerts and V2 raised none.
+
+[Bank 070 results](results/bank_070.json) · [Bank 001 results](results/bank_001.json)
+
 ## Demonstration files
 
 `--demo-out` writes the first 5,000 unaltered source rows. `--mixed-demo-out` writes 4,972 original rows and 28 declared fictional control rows, including two rapid-pass-through chains and a regularly settling merchant. Use bank 070 for both source and home. The two injected chains serve as integration checks only. Benchmark metrics are computed on unmodified inputs. The home and partner examples available directly in the UI are entirely fictional.

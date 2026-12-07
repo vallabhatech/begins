@@ -10,3 +10,5 @@ coverage/
 backend/seed.json
 *.sqlite3
 __pycache__/
+
+public/runtime/

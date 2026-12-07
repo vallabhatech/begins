@@ -5,6 +5,12 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  // Serve the worker's interpreter from the same origin, including in Vite dev.
+  const runtimeDir = path.resolve('public/runtime/pyodide-0.27.7');
+  fs.mkdirSync(runtimeDir, {recursive:true});
+  for (const filename of ['pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json']) {
+    fs.copyFileSync(path.join('node_modules/pyodide',filename), path.join(runtimeDir,filename));
+  }
   return {
     plugins: [
       react(),
@@ -42,3 +48,4 @@ export default defineConfig(() => {
     },
   };
 });
+

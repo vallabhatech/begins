@@ -72,5 +72,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("source")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--bank", default="070")
     a = parser.parse_args()
-    a.output.write_text(json.dumps(run(a.source), indent=2) + "\n")
+    a.output.write_text(json.dumps(run(a.source, a.bank), indent=2) + "\n")
