@@ -253,6 +253,8 @@ def reproduce(data_dir, output_dir):
         raise RuntimeError("Case table V1 catches do not match bank-070 JSON")
     if case_summary["bank_070_v2_caught_labeled_debits"] != bank_070["test"]["behavioral"]["labeled_alerts"]:
         raise RuntimeError("Case table V2 catches do not match bank-070 JSON")
+    if case_summary["bank_070_v1_detections_lost_by_v2"] != 3:
+        raise RuntimeError("Expected three bank-070 V1 detections lost by V2")
     if case_summary["ibm_short_window_false_alert_examples"] != 2:
         raise RuntimeError("The IBM short-window case export must include two false-alert examples")
 

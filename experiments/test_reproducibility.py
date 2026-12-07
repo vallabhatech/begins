@@ -110,7 +110,7 @@ class CaseTableTests(unittest.TestCase):
 
         self.assertEqual(summary["v1_caught_labeled_debits"], 3)
         self.assertEqual(summary["v2_caught_labeled_debits"], 0)
-        self.assertEqual(rows[0]["v2_history_days"], 4)
+        self.assertEqual(rows[0]["v2_history_days"], "4")
         self.assertIn("did not exceed 3.0", rows[0]["explanation"])
 
 
