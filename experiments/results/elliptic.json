@@ -1,0 +1,96 @@
+{
+  "elliptic": {
+    "dataset": "Elliptic Bitcoin",
+    "version": "1.8.0",
+    "nodes": 203769,
+    "edges": 234355,
+    "split": "1\u201329 train, 30\u201334 validation, 35\u201349 test",
+    "input_sha256": {
+      "features": "fd7f83573443c9e302e371d3f110e3b6224160f5d1ed8a287757936127800ff0",
+      "classes": "93e2e7b2405c735ba752bf6ba06b947561deddd1f5a8fc91e46f6a4c0e439493",
+      "edgelist": "a35053ba68a98e4382cae2ba65b9d9e36b23b6439e02dff084971b1b72a5156e"
+    },
+    "edge_assumption": "Directed input transaction is available at spend time. Label availability dates unknown.",
+    "local": {
+      "population": 67504,
+      "known_positive": 1083,
+      "unknown": 50834,
+      "top_20": {
+        "reviewed": 20,
+        "known": 18,
+        "illicit": 18,
+        "precision_among_known": 1.0,
+        "confirmed_yield": 0.9
+      },
+      "top_50": {
+        "reviewed": 50,
+        "known": 47,
+        "illicit": 47,
+        "precision_among_known": 1.0,
+        "confirmed_yield": 0.94
+      },
+      "recall_at_5pct": 0.6214219759926131,
+      "five_percent_budget": 3376,
+      "known_false_positives": [
+        {
+          "id": "196269119",
+          "score": 0.9888341240460017,
+          "rank": 1673,
+          "reference_rank": null
+        },
+        {
+          "id": "156049909",
+          "score": 0.9865980121088856,
+          "rank": 1734,
+          "reference_rank": null
+        }
+      ],
+      "degraded_miss": null,
+      "validation_ap": 0.9835157242142188,
+      "leaves": 15
+    },
+    "causal_graph": {
+      "population": 67504,
+      "known_positive": 1083,
+      "unknown": 50834,
+      "top_20": {
+        "reviewed": 20,
+        "known": 12,
+        "illicit": 12,
+        "precision_among_known": 1.0,
+        "confirmed_yield": 0.6
+      },
+      "top_50": {
+        "reviewed": 50,
+        "known": 30,
+        "illicit": 30,
+        "precision_among_known": 1.0,
+        "confirmed_yield": 0.6
+      },
+      "recall_at_5pct": 0.6241920590951062,
+      "five_percent_budget": 3376,
+      "known_false_positives": [
+        {
+          "id": "196269119",
+          "score": 0.9898560668878711,
+          "rank": 1341,
+          "reference_rank": 1673
+        },
+        {
+          "id": "106364923",
+          "score": 0.9838198364233383,
+          "rank": 1680,
+          "reference_rank": 1765
+        }
+      ],
+      "degraded_miss": {
+        "id": "73042467",
+        "score": 0.004212670597887771,
+        "rank": 51645,
+        "reference_rank": 22187
+      },
+      "validation_ap": 0.9884656088887016,
+      "leaves": 15
+    }
+  }
+}

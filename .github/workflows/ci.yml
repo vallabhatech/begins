@@ -51,6 +51,8 @@ jobs:
       - run: node --test src/utils/*.test.ts
       - run: docker compose up --build -d
       - run: curl --retry 20 --retry-delay 1 --retry-all-errors --fail http://localhost:8000/openapi.json > /dev/null
+      - run: python -m unittest backend.test_discovery
+      - run: python backend/check_ledger.py
       - run: python backend/check.py
       - if: failure()
         run: docker compose logs

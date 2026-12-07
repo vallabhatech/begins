@@ -8,6 +8,7 @@ from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
+from .ledger_api import create_routes
 
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="SCRN synthetic investigation desk")
@@ -98,5 +99,12 @@ def execute(operation: str, args: list = Body(...)):
         return reply["result"]
 
 
+app.include_router(create_routes(transaction))
+
 if (ROOT/"dist").is_dir():
+    from fastapi.responses import FileResponse
+    @app.get("/ingest")
+    def ledger_view():
+        return FileResponse(ROOT/"dist/index.html")
+
     app.mount("/", StaticFiles(directory=ROOT/"dist", html=True), name="frontend")

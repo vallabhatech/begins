@@ -1,6 +1,19 @@
 # Scam-to-Cashout Response Network
 
 **Challenge:** Virtusa Jatayu Season 6 — Use Case 2: Forward Deployed Engineering, Behavioral Fraud Intelligence  
+## Investigate an unseen ledger
+
+Open [Ledger intake](https://begins-amber.vercel.app/ingest) or run Docker and open `http://localhost:8000/ingest`. The public intake processes the CSV inside the browser tab. The local intake persists imports, case projections and the audit history in PostgreSQL. The original five-scenario desk is at `/`.
+
+**Three-minute demonstration**
+
+1. Select **Load fictional bank A example**. Compare the queue policies. Eight clinic sweeps and one unusual account qualify under V1. Only the unusual account qualifies under V2.
+2. Open **Receipts · ONWARD-1**. Step through four incoming transfers totaling ₹2,45,000. At 17:10 UTC the ₹2,00,000 debit crosses both thresholds. Four recent senders exceed the usual count. The destination belongs to bank B. For PAY-1 (₹45,000), the possible share of this debit is 0–22.5%. FIFO and pro-rata yield different estimates.
+3. Add the fictional bank B response and replay. Its ATM record arrives at 17:44 for a ₹60,000 withdrawal at 17:19. The first review opportunity preceded withdrawal by nine minutes. Stepping back hides that record. No hold or recovery takes place.
+4. For unseen bulk intake generate the 5,000-row mixed file, select bank 070, and import. Two disclosed injected chains exercise the workflow. Review the separate untouched IBM and Elliptic results when discussing detection performance.
+
+[Architecture and API](docs/LEDGER_ARCHITECTURE.md) · [Data, benchmark commands and failures](experiments/README.md) · [Indian banking sources and practitioner interview log](docs/FIELD_RESEARCH.md)
+
 ## Run the investigation desk locally
 
 Install Docker with Compose, clone this repository, and run:

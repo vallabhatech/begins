@@ -1,0 +1,2 @@
+tx_id,event_time,observed_at,from_bank,from_account,to_bank,to_account,amount,currency,payment_rail,channel
+B-ATM-1,2025-05-08T17:19:00Z,2025-05-08T17:19:00Z,B,Transit,B,ATM-14,60000,INR,ATM,ATM

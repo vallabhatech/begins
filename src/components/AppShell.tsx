@@ -75,6 +75,7 @@ export function AppShell({
 
   const navigation = (
     <nav aria-label="Workbench sections" className="sc-nav">
+      <a className="sc-nav-item" href="/ingest"><Activity size={16}/>Ledger intake</a>
       {NAV_GROUPS.map((group) => (
         <div className="sc-nav-group" key={group.label}>
           <p className="sc-nav-heading">{group.label}</p>
@@ -210,3 +211,4 @@ export function AppShell({
     </div>
   );
 }
+
