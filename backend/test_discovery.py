@@ -78,6 +78,46 @@ class LedgerTest(unittest.TestCase):
         ]
         self.assertFalse(any(c["seed"] == "ONWARD-1" for c in discover(tie, "A")[0]))
 
+    def test_practitioner_counterexample_01_partner_disclosure_boundary(self):
+        # Provisional synthetic case: this guards the boundary; it is not a claim
+        # about the fields or disclosure obligations of any real bank.
+        before = detail(self.events, "A", self.seed)
+        self.assertEqual(before["cashouts"], [])
+        self.assertFalse(any(row["source_bank"] == "B" for row in before["events"]))
+
+        new, receipt = collect(self.events, PARTNER, "A", "B", RESPONSE)
+        self.assertEqual(receipt["accepted"], 1)
+        self.assertEqual(receipt["partner_received_at"], "2025-05-08T17:44:00.000000+00:00")
+
+        after = detail(self.events + new, "A", self.seed)
+        partner_rows = [row for row in after["events"] if row["source_bank"] == "B"]
+        self.assertEqual([row["tx_id"] for row in partner_rows], ["B-ATM-1"])
+        self.assertEqual(
+            partner_rows[0]["source_observed_at"],
+            "2025-05-08T17:19:00.000000+00:00",
+        )
+        self.assertEqual(
+            partner_rows[0]["observed_at"],
+            "2025-05-08T17:44:00.000000+00:00",
+        )
+        self.assertEqual(
+            partner_rows[0]["linked_at"],
+            "2025-05-08T17:44:00.000000+00:00",
+        )
+        self.assertEqual(after["cashouts"][0]["observed_at"], partner_rows[0]["observed_at"])
+
+    def test_practitioner_counterexample_02_recurring_clinic_settlement(self):
+        # Provisional synthetic benign lookalike, awaiting practitioner validation.
+        clinic = next(c for c in self.cases if c["seed"] == "CL-8-OUT")
+        self.assertTrue(clinic["fixed"])
+        self.assertFalse(clinic["behavioral"])
+        self.assertAlmostEqual(clinic["ratio"], 0.8)
+        self.assertEqual(clinic["profile"]["fan_in_z"], 0)
+        self.assertEqual(clinic["profile"]["burst_senders"], 1)
+        self.assertEqual(
+            self.profiles[("A", "Clinic", "INR")]["rolling_30d_inflow_count"], 8
+        )
+
     def test_late_bridge_hides_downstream_record(self):
         # A bank B response discloses an earlier cash-out; a second later response
         # supplies the connecting debit. The cash-out belongs to this trail only then.
