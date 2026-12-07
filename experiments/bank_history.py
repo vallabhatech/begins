@@ -1,12 +1,17 @@
 """Secondary longitudinal check. Sample accounts before reading outcome labels."""
 
-import argparse, csv, hashlib, io, json
+import csv
+import hashlib
+import io
+import json
 from functools import lru_cache
 from pathlib import Path
+
 from backend.services.case_assembler import analyze
 from backend.services.ledger import IBM, read_csv
 from experiments.metrics import assess
 from experiments.elliptic import hashfile
+from experiments.case_report import write_bank_history_cases
 
 
 @lru_cache(maxsize=80000)
@@ -14,7 +19,7 @@ def in_cohort(account):
     return hashlib.sha256(account.encode()).digest()[0] < 8
 
 
-def run(path, bank="070"):
+def run(path, bank="070", cases_out=None):
     selected = []
     with open(path, encoding="utf-8-sig", newline="") as f:
         reader = csv.reader(f)
@@ -47,6 +52,8 @@ def run(path, bank="070"):
         "splits": "Sep 1–5 warmup; Sep 6–7 validation; Sep 8 onward test. No threshold tuning.",
         "scope": "All observable source rows involving sampled accounts. Rank only their debits; labels used after scoring.",
     }
+    test_ids = []
+    test_ranks = {"fixed": {}, "behavioral": {}}
     for phase, lo, hi in [
         ("validation", "2022-09-06", "2022-09-08"),
         ("test", "2022-09-08", "Z"),
@@ -65,13 +72,27 @@ def run(path, bank="070"):
                 "threshold_alerts": len(fired),
                 "labeled_alerts": sum(truth[a["seed"]] for a in fired),
             }
+            if phase == "test":
+                test_ranks[policy] = {
+                    tx_id: int(rank) for tx_id, rank in zip(ids, reference, strict=True)
+                }
+        if phase == "test":
+            test_ids = ids
+
+    if cases_out is not None:
+        write_bank_history_cases(cases_out, test_ids, truth, scores, test_ranks, alerts)
+
     return result
 
 
 if __name__ == "__main__":
+    import argparse
+
     parser = argparse.ArgumentParser()
     parser.add_argument("source")
     parser.add_argument("output", type=Path)
     parser.add_argument("--bank", default="070")
+    parser.add_argument("--cases-out", type=Path)
     a = parser.parse_args()
-    a.output.write_text(json.dumps(run(a.source, a.bank), indent=2) + "\n")
+    result = run(a.source, a.bank, a.cases_out)
+    a.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
