@@ -12,3 +12,4 @@ backend/seed.json
 __pycache__/
 
 public/runtime/
+experiments/.reproduction-output/

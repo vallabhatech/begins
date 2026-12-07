@@ -11,9 +11,10 @@ from backend.services.ledger import IBM, read_csv
 from backend.services.case_assembler import analyze
 from experiments.elliptic import evaluate, hashfile
 from experiments.metrics import assess
+from experiments.case_report import write_short_window_cases
 
 
-def ibm(path, size, demo=None, start="2022/09/02 12:00", patterns=None, mixed=None):
+def ibm(path, size, demo=None, start="2022/09/02 12:00", patterns=None, mixed=None, cases_out=None):
     with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.reader(f)
         header = next(reader)
@@ -56,6 +57,8 @@ def ibm(path, size, demo=None, start="2022/09/02 12:00", patterns=None, mixed=No
         "receipt_assumption": "event time equals receipt time, UTC assumed",
         "case_target": "review seed's outgoing row; chain membership and merchant identity unavailable",
     }
+    test_ids = []
+    test_ranks = {"fixed": {}, "behavioral": {}}
     for phase, lo, hi in [("validation", split[0], split[1]), ("test", split[1], "Z")]:
         ids = [e["tx_id"] for e in events if lo <= e["observed_at"] < hi]
         ref = None
@@ -70,6 +73,12 @@ def ibm(path, size, demo=None, start="2022/09/02 12:00", patterns=None, mixed=No
                 "threshold_alerts": len(decisions),
                 "labeled_alerts": sum(truth[a["seed"]] for a in decisions),
             }
+            if phase == "test":
+                test_ranks[model] = {
+                    tx_id: int(rank) for tx_id, rank in zip(ids, ref, strict=True)
+                }
+        if phase == "test":
+            test_ids = ids
     if patterns:
         result["pattern_audit"] = audit(patterns, events, alerts, split[1])
     if mixed:
@@ -79,6 +88,10 @@ def ibm(path, size, demo=None, start="2022/09/02 12:00", patterns=None, mixed=No
             w = csv.writer(f)
             w.writerow(header)
             w.writerows(row for _, row in sample[:5000])
+    if cases_out is not None:
+        write_short_window_cases(
+            cases_out, test_ids, truth, scores, test_ranks, alerts
+        )
     return result
 
 
@@ -91,6 +104,7 @@ if __name__ == "__main__":
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--patterns")
     parser.add_argument("--mixed-demo-out")
+    parser.add_argument("--cases-out", type=Path)
     args = parser.parse_args()
     if not (args.ibm or args.elliptic):
         parser.error("Provide an original dataset path")
@@ -102,7 +116,8 @@ if __name__ == "__main__":
             args.demo_out,
             patterns=args.patterns,
             mixed=args.mixed_demo_out,
+            cases_out=args.cases_out,
         )
     if args.elliptic:
         result["elliptic"] = evaluate(args.elliptic)
-    args.out.write_text(json.dumps(result, indent=2) + "\n")
+    args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
