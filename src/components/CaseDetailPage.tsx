@@ -11,6 +11,7 @@ import {
 } from '../utils/scrnLogic';
 import { CaseRelationshipGraph } from './CaseRelationshipGraph';
 import { CaseStatusLabel, PriorityLabel } from './StatusText';
+import { EventReplay } from './EventReplay';
 import { TermTooltip } from './TermTooltip';
 
 interface CaseDetailPageProps {
@@ -33,6 +34,7 @@ export function CaseDetailPage({
   onCaseUpdated,
   onCreateCandidateFromCase,
 }: CaseDetailPageProps) {
+  const [replaying,setReplaying] = useState(false);
   const [bundle, setBundle] = useState<CaseNormalizedEvidenceBundle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +134,8 @@ export function CaseDetailPage({
     );
   }
 
+  if (replaying) return <EventReplay key={caseId} bundle={bundle} close={()=>setReplaying(false)} />;
+
   const { caseItem, customer, accounts, devices, ips, counterparties, cashOuts, transactions, incidentReports } = bundle;
   const primaryAccount = accounts.find((a) => a.id === caseItem.primary_account_id);
   const createdFmt = formatUtcToLocal(caseItem.created_at);
@@ -205,6 +209,7 @@ export function CaseDetailPage({
           <span>Back to Case Queue</span>
         </button>
 
+        <button className="border rounded-md px-3 py-2" onClick={()=>setReplaying(true)}>Event replay</button>
         <button
           type="button"
           onClick={() => onCreateCandidateFromCase(caseItem)}
@@ -595,3 +600,4 @@ export function CaseDetailPage({
     </div>
   );
 }
+

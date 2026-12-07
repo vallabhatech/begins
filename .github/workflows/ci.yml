@@ -48,7 +48,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test src/utils/scrnLogic.test.ts
+      - run: node --test src/utils/*.test.ts
       - run: docker compose up --build -d
       - run: curl --retry 20 --retry-delay 1 --retry-all-errors --fail http://localhost:8000/openapi.json > /dev/null
       - run: python backend/check.py

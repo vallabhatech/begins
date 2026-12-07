@@ -1,3 +1,4 @@
+import { reviewThreshold } from '../utils/eventReplay.ts';
 import type {
   Account,
   AuditEvent,
@@ -1618,7 +1619,7 @@ export function caseFeatures(c: Case) {
     amount_vs_90d_median: first.amount_minor / CUSTOMERS[c.customer_id].typical_ticket_minor,
     recipient_prior_tx_count: beneficiary?.is_new_beneficiary ? 0 : undefined,
     device_age_hours: device ? -minutes(device.first_seen_utc) / 60 : undefined,
-    recipient_onward_ratio_30m: ratio(30), prior_recipient_onward_ratio_60m: ratio(60),
+    recipient_onward_ratio_30m: ratio(reviewThreshold.minutes), prior_recipient_onward_ratio_60m: ratio(60),
     incident_report_delay_hours: report && report.delay_minutes / 60,
     fanout_branch_count: new Set(onward.map(t => t.to_account_id)).size,
     downstream_cashout_or_device_link: cash ? minutes(cash.event_time) : undefined,
@@ -1638,9 +1639,9 @@ export function buildCaseForScenario(id: DemoScenarioId): Case {
   }
   const {values, cash} = caseFeatures(c);
   const branches = values.fanout_branch_count ?? 0;
-  c.review_priority = cash && branches >= 2 ? 'Urgent Review' :
-    (values.recipient_onward_ratio_30m ?? 0) >= 65 ? 'Elevated Review' : 'Standard Review';
-  c.top_evidence_reasons.unshift(cash && branches >= 2 ? 'Multiple onward recipients and a recorded cash-out event' :
+  c.review_priority = cash && branches >= reviewThreshold.branches ? 'Urgent Review' :
+    (values.recipient_onward_ratio_30m ?? 0) >= reviewThreshold.percent ? 'Elevated Review' : 'Standard Review';
+  c.top_evidence_reasons.unshift(cash && branches >= reviewThreshold.branches ? 'Multiple onward recipients and a recorded cash-out event' :
     c.review_priority === 'Elevated Review' ? 'At least 65% forwarded within 30 minutes' :
     'Rapid onward movement threshold was not reached');
   return c;
