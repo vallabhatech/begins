@@ -14,6 +14,21 @@ Evaluate whether the prototype assembles useful evidence-backed cases from simul
 
 The simulator defines scenario truth separately from detector inputs. Record seeds and generator version.
 
+## Practitioner counterexample candidates
+
+The next two cases are **provisional synthetic candidates**, not practitioner-agreed findings. They are regression fixtures for the interview and should remain labelled as such until a participant validates or rejects them. See [field research status](FIELD_RESEARCH.md) and the [interview worksheet](PRACTITIONER_INTERVIEW_WORKSHEET.md).
+
+| Scenario ID | Candidate counterexample | Existing fixture | Current expected behavior | Practitioner status |
+| --- | --- | --- | --- | --- |
+| PCE-01 | A sending bank cannot see a receiving bank's ATM event until a specific partner response is received. | `public/examples/home.csv` + `public/examples/partner.csv`; backend test `test_practitioner_counterexample_01_partner_disclosure_boundary` | No cash-out before partner import. After bank B supplies its one synthetic row, the case shows that row with availability no earlier than the 17:44 UTC receipt. No claim is made that this is a complete bank-B statement. | Not validated; requires bank fraud-operations interview. |
+| PCE-02 | A recurring, legitimate settlement can meet a simple pass-through threshold without abnormal fan-in. | Eight `CL-*-IN/OUT` daily pairs in `public/examples/home.csv`; backend test `test_practitioner_counterexample_02_recurring_clinic_settlement` | The latest 80% sweep can meet V1's 65% threshold; the same one-sender daily pattern has fan-in z-score 0 and does not pass V2. | Synthetic benign ground truth only; requires fintech disputes / monitoring interview. |
+
+Do not promote either row to “agreed” based on the current implementation or the existence of a passing test. A practitioner-approved counterexample must be based on a participant-approved anonymized paraphrase, converted into a fixture, and linked to the regression test.
+
+## Fifteen-review triage exercise
+
+Use the [15-review worksheet](PRACTITIONER_INTERVIEW_WORKSHEET.md#4-fifteen-review-shift-exercise) in a practitioner interview. Present 15 blinded, fictional case cards with the same evidence fields and ask the participant to rank them. Record the first case, the reasons, missing evidence, and what would displace the last selected case. An exercise with 15 cards tests relative preference only; it does not establish the actual distribution of a 500-alert queue or prove that 15 reviews is the real shift capacity. Do not change urgency weights until the ranking and rationale have been reviewed.
+
 ## Baselines
 
 - Baseline A: simple transaction-only threshold/static rule.
