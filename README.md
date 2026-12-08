@@ -50,6 +50,7 @@ The API contract is visible at http://localhost:8000/docs. The frontend calls na
 - [SCRN requirements and exit criteria](docs/REQUIREMENTS.md)
 - [Architecture decision records](docs/decisions/README.md)
 - [Privacy and governance](docs/PRIVACY_AND_GOVERNANCE.md)
+- [Human-reviewed evidence-request workflow](docs/EVIDENCE_REQUEST_WORKFLOW.md)
 - [Evaluation and demo plan](docs/EVALUATION_AND_DEMO.md)
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
 

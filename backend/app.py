@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="SCRN synthetic investigation desk")
 OPERATIONS = {
     "getSnapshotSync": (0, 0), "listCases": (0, 2), "getCaseDetail": (1, 1),
-    "submitDisposition": (1, 1), "listCandidates": (0, 0), "createCandidateDraft": (1, 1),
+    "submitDisposition": (1, 1), "recordEvidenceRequestAction": (1, 1), "listCandidates": (0, 0), "createCandidateDraft": (1, 1),
     "updateCandidateDraft": (2, 2), "transitionCandidateStatus": (1, 1),
     "startReplay": (1, 1), "listReplayRuns": (0, 0), "listAuditEvents": (0, 0),
     "runDemoScenario": (1, 1), "resetDemoState": (0, 0),
