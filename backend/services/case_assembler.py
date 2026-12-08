@@ -16,16 +16,16 @@ def seconds(ts):
     return datetime.fromisoformat(ts).timestamp()
 
 
-def sender(event):
-    return (event["from_bank"], event["from_account"], event["currency"])
+def sender(e):
+    return (e["from_bank"], e["from_account"], e["currency"])
 
 
-def recipient(event):
-    return (event["to_bank"], event["to_account"], event["receiving_currency"])
+def recipient(e):
+    return (e["to_bank"], e["to_account"], e["receiving_currency"])
 
 
-def counterpart(event, account):
-    return recipient(event)[:2] if sender(event) == account else sender(event)[:2]
+def counterpart(e, account):
+    return recipient(e)[:2] if sender(e) == account else sender(e)[:2]
 
 
 def profile(history, t, account):
@@ -37,37 +37,37 @@ def profile(history, t, account):
     inflow = Decimal(0)
     outflow = Decimal(0)
     oldest = t
-    for clock, event in history:
-        if clock >= t or clock < t - 30 * DAY or sender(event) == recipient(event):
+    for clock, e in history:
+        if clock >= t or clock < t - 30 * DAY or sender(e) == recipient(e):
             continue
         oldest = min(oldest, clock)
-        inbound = recipient(event) == account
+        inbound = recipient(e) == account
         if inbound:
-            inflow += Decimal(event["received"])
+            inflow += Decimal(e["received"])
         else:
-            outflow += Decimal(event["amount"])
+            outflow += Decimal(e["amount"])
         if clock >= t - 7 * DAY:
-            partners.add(counterpart(event, account))
+            partners.add(counterpart(e, account))
         if clock >= t - 1800:
             if inbound:
-                recent.append(event)
+                recent.append(e)
         elif inbound:
             days_ago = int((t - clock) // DAY)
             if days_ago and (t - clock) % DAY <= 1800:
-                slots[days_ago].add(sender(event)[:2])
+                slots[days_ago].add(sender(e)[:2])
         else:
-            cadence.append(int(seconds(event["event_time"]) % DAY // 3600))
+            cadence.append(int(seconds(e["event_time"]) % DAY // 3600))
     days = min(29, int((t - oldest - 1800) // DAY))
     counts = [len(slots[n]) for n in range(1, days + 1)]
     # Compare to the same trailing 30-minute UTC window on previous complete days.
-    burst = len({sender(event)[:2] for event in recent})
+    burst = len({sender(e)[:2] for e in recent})
     z = (burst - mean(counts)) / max(1, pstdev(counts)) if days >= 3 else None
     return {
         "rolling_30d_inflow_count": sum(
-            sender(event) != recipient(event)
-            and recipient(event) == account
+            sender(e) != recipient(e)
+            and recipient(e) == account
             and t - 30 * DAY <= clock < t
-            for clock, event in history
+            for clock, e in history
         ),
         "rolling_30d_outflow_ratio": float(outflow / inflow) if inflow else None,
         "unique_counterparties_7d": len(partners),
@@ -153,79 +153,66 @@ def allocation(history, account, seed, credit):
 
 
 def analyze(events, candidate_ids=None):
-    """Score a history window and optionally emit alerts only for newly ingested IDs.
-
-    Supplying candidate_ids avoids recreating old case projections on every import.
-    Context events still participate in the point-in-time history and profile.
-    """
     history = defaultdict(deque)
     event_windows = defaultdict(list)
     profiles = {}
     scored = {}
     alerts = []
-    order = sorted(events, key=lambda event: (event["observed_at"], event["tx_id"]))
-    for observed, group in groupby(order, key=lambda event: event["observed_at"]):
+    order = sorted(events, key=lambda e: (e["observed_at"], e["tx_id"]))
+    for observed, group in groupby(order, key=lambda e: e["observed_at"]):
         t = seconds(observed)
         batch = list(group)
         batch_profiles = {}
         # Equal receipt times have no reliable intra-batch order.
-        for event in batch:
-            account = sender(event)
+        for e in batch:
+            account = sender(e)
             past = history[account]
             while past and past[0][0] < t - 30 * DAY:
                 past.popleft()
-            end = seconds(event["event_time"])
+            end = seconds(e["event_time"])
             slot = int(end // 1800)
             # Look up past arrivals by occurrence window; delayed records may
             # belong to an older slot than the current receipt.
             window = sorted(
                 (
-                    row
-                    for row in chain(
+                    r
+                    for r in chain(
                         event_windows.get((account, slot - 1), ()),
                         event_windows.get((account, slot), ()),
                     )
-                    if end - 1800 <= seconds(row["event_time"]) <= end
-                    and seconds(row["observed_at"]) >= t - 30 * DAY
+                    if end - 1800 <= seconds(r["event_time"]) <= end
+                    and seconds(r["observed_at"]) >= t - 30 * DAY
                 ),
-                key=lambda row: (row["observed_at"], row["tx_id"]),
+                key=lambda r: (r["observed_at"], r["tx_id"]),
             )
             credits = [
-                row
-                for row in window
-                if recipient(row) == account
-                and sender(row) != account
-                and end - 1800 <= seconds(row["event_time"]) <= end
+                r
+                for r in window
+                if recipient(r) == account
+                and sender(r) != account
+                and end - 1800 <= seconds(r["event_time"]) <= end
             ]
             start = min_time(credits) if credits else None
             debits = [
-                row
-                for row in window
+                r
+                for r in window
                 if start
-                and sender(row) == account
-                and recipient(row) != account
-                and start <= row["event_time"] <= event["event_time"]
+                and sender(r) == account
+                and recipient(r) != account
+                and start <= r["event_time"] <= e["event_time"]
             ]
-            total = sum(
-                (Decimal(row["received"]) for row in credits), Decimal(0)
-            )
-            paid = Decimal(event["amount"])
+            total = sum((Decimal(r["received"]) for r in credits), Decimal(0))
+            paid = Decimal(e["amount"])
             ratio = (
-                float(
-                    (
-                        paid
-                        + sum((Decimal(row["amount"]) for row in debits), Decimal(0))
-                    )
-                    / total
-                )
-                if total and recipient(event) != account
+                float((paid + sum(Decimal(r["amount"]) for r in debits)) / total)
+                if total and recipient(e) != account
                 else 0.0
             )
             fixed = paid > 0 and ratio >= 0.65
             if fixed and account not in batch_profiles:
                 batch_profiles[account] = profile(past, t, account)
-            current_profile = batch_profiles.get(account)
-            deviation = current_profile["fan_in_z"] if current_profile else None
+            p = batch_profiles.get(account)
+            deviation = p["fan_in_z"] if p else None
             changed = fixed and deviation is not None and deviation > 3
             # Scores provide an ordering within each threshold band, including cold starts.
             score1 = int(fixed) + min(ratio, 1)
@@ -235,42 +222,35 @@ def analyze(events, candidate_ids=None):
                 + min(ratio, 1)
                 + (max(0, min(deviation or 0, 8)) / 10 if fixed else 0)
             )
-            scored[event["tx_id"]] = (score1, score2)
-            if fixed and (
-                candidate_ids is None or event["tx_id"] in candidate_ids
-            ):
+            scored[e["tx_id"]] = (score1, score2)
+            if fixed and (candidate_ids is None or e["tx_id"] in candidate_ids):
                 alerts.append(
                     {
-                        "seed": event["tx_id"],
+                        "seed": e["tx_id"],
                         "account": list(account),
                         "observed_at": observed,
                         "fixed": True,
                         "behavioral": changed,
                         "ratio": ratio,
-                        "profile": current_profile,
-                        "evidence": [row["tx_id"] for row in credits + debits]
-                        + [event["tx_id"]],
+                        "profile": p,
+                        "evidence": [r["tx_id"] for r in credits + debits]
+                        + [e["tx_id"]],
                         "attribution_source": credits[0]["tx_id"],
                         "score": score2,
                     }
                 )
-        for event in batch:
-            for account in {sender(event), recipient(event)}:
-                history[account].append((t, event))
-                event_windows[
-                    (account, int(seconds(event["event_time"]) // 1800))
-                ].append(event)
+        for e in batch:
+            for acct in {sender(e), recipient(e)}:
+                history[acct].append((t, e))
+                event_windows[(acct, int(seconds(e["event_time"]) // 1800))].append(e)
     if order:
         end = nextafter(seconds(order[-1]["observed_at"]), inf)
-        profiles = {
-            account: profile(past, end, account)
-            for account, past in history.items()
-        }
+        profiles = {acct: profile(past, end, acct) for acct, past in history.items()}
     return alerts, profiles, scored
 
 
 def min_time(records):
-    return min(record["event_time"] for record in records)
+    return min(r["event_time"] for r in records)
 
 
 def assemble(events, seed, hours=24):
@@ -278,31 +258,25 @@ def assemble(events, seed, hours=24):
     t = seconds(seed["event_time"])
     span = hours * 3600
     rows = sorted(
-        (
-            row
-            for row in events
-            if abs(seconds(row["event_time"]) - t) <= span
-        ),
-        key=lambda row: (row["event_time"], row["tx_id"]),
+        (r for r in events if abs(seconds(r["event_time"]) - t) <= span),
+        key=lambda r: (r["event_time"], r["tx_id"]),
     )
     selected = {seed["tx_id"]}
     for reverse in (False, True):
         frontier = {sender(seed) if reverse else recipient(seed)}
         path = rows[::-1] if reverse else rows
-        for when, batch in groupby(path, key=lambda row: row["event_time"]):
+        for when, batch in groupby(path, key=lambda r: r["event_time"]):
             if (reverse and when > seed["event_time"]) or (
                 not reverse and when < seed["event_time"]
             ):
                 continue
             reached = set()
-            for row in batch:
+            for r in batch:
                 source, target = (
-                    (recipient(row), sender(row))
-                    if reverse
-                    else (sender(row), recipient(row))
+                    (recipient(r), sender(r)) if reverse else (sender(r), recipient(r))
                 )
                 if source in frontier:
-                    selected.add(row["tx_id"])
+                    selected.add(r["tx_id"])
                     reached.add(target)
             frontier.update(reached)
-    return [row for row in rows if row["tx_id"] in selected]
+    return [r for r in rows if r["tx_id"] in selected]

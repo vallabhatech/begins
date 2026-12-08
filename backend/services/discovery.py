@@ -1,39 +1,32 @@
 import hashlib
-
 from .ledger import parse, stamp
 from .case_assembler import analyze, assemble, seconds
 
 
 def collect_rows(existing, rows, home, source, received):
-    """Reconcile one parsed file against stable source transaction identifiers."""
+    """Reconcile parsed rows against stable transaction identities."""
     if not home.strip() or not source.strip():
         raise ValueError("Home and source bank are required")
     partner = home != source
     received = stamp(received) if partner else None
     if len(rows) > 10000:
         raise ValueError("Maximum 10,000 rows per import")
-
-    by_id = {event["tx_id"]: event for event in existing}
+    by_id = {e["tx_id"]: e for e in existing}
     new = []
     skipped = duplicates = 0
     for row in rows:
         if source not in (row["from_bank"], row["to_bank"]):
             skipped += 1
             continue
-        row.update(
-            source_bank=source,
-            source_observed_at=row["observed_at"],
-        )
+        row.update(source_bank=source, source_observed_at=row["observed_at"])
         if partner:
             row["observed_at"] = max(row["observed_at"], received)
-
         key = row["tx_id"]
         if key in by_id:
             previous = by_id[key]
-            # The same transaction may be present in both the sending-bank and
-            # receiving-bank exports. Reconcile it by immutable transaction
-            # fields; only a repeated import from the same source must preserve
-            # its original source-observation timestamp.
+            # The same transaction can appear in both sending- and receiving-bank
+            # exports. Reconcile by immutable fields; same-source replays must also
+            # retain the source's original observation timestamp.
             same_source = row["source_bank"] == previous["source_bank"]
             immutable = (
                 "event_time",
@@ -50,15 +43,13 @@ def collect_rows(existing, rows, home, source, received):
                 "identity_method",
             )
             if (same_source and row["source_observed_at"] != previous["source_observed_at"]) or any(
-                row[field] != previous[field] for field in immutable
+                row[k] != previous[k] for k in immutable
             ):
                 raise ValueError("Conflicting transaction ID: " + key)
             duplicates += 1
             continue
-
         by_id[key] = row
         new.append(row)
-
     return new, {
         "accepted": len(new),
         "out_of_scope": skipped,
@@ -71,30 +62,26 @@ def collect_rows(existing, rows, home, source, received):
 def collect(existing, text, home, source, received):
     return collect_rows(existing, parse(text), home, source, received)
 
-
 def discover(events, home, hours=24, candidate_ids=None):
     alerts, profiles, _ = analyze(events, candidate_ids=candidate_ids)
     cases = []
     # Both queues use the same candidate set. A case stays attached to its triggering debit.
-    for alert in sorted(
-        alerts,
-        key=lambda item: (-item["score"], item["observed_at"], item["seed"]),
-    ):
-        if alert["account"][0] != home:
+    for a in sorted(alerts, key=lambda a: (-a["score"], a["observed_at"], a["seed"])):
+        if a["account"][0] != home:
             continue
-        alert["id"] = "DISC-" + hashlib.sha256(alert["seed"].encode()).hexdigest()[:16]
-        cases.append(alert)
+        a["id"] = "DISC-" + hashlib.sha256(a["seed"].encode()).hexdigest()[:16]
+        cases.append(a)
     return cases, profiles
 
 
 def detail(events, home, case, hours=24):
-    index = {event["tx_id"]: event for event in events}
+    index = {e["tx_id"]: e for e in events}
     trail = assemble(events, index[case["seed"]], hours)
     # Include trigger evidence (e.g. inbound to the sender) even on equal-time boundaries.
-    related = {event["tx_id"]: event for event in trail}
+    related = {e["tx_id"]: e for e in trail}
     for key in case["evidence"]:
         related[key] = index[key]
-    rows = sorted(related.values(), key=lambda event: (event["observed_at"], event["tx_id"]))
+    rows = sorted(related.values(), key=lambda e: (e["observed_at"], e["tx_id"]))
     # A historical event behind a later-received bridge becomes visible only when
     # the whole path is supported. Propagate the latest receipt along each path.
     from .case_assembler import sender, recipient, allocation, DAY
@@ -104,26 +91,22 @@ def detail(events, home, case, hours=24):
     account = sender(seed)
     receipt = seconds(seed["observed_at"])
     prior = [
-        (seconds(event["observed_at"]), event)
-        for event in events
-        if account in (sender(event), recipient(event))
-        and receipt - 30 * DAY <= seconds(event["observed_at"]) < receipt
+        (seconds(e["observed_at"]), e)
+        for e in events
+        if account in (sender(e), recipient(e))
+        and receipt - 30 * DAY <= seconds(e["observed_at"]) < receipt
     ]
     attribution = allocation(prior, account, seed, index[case["attribution_source"]])
-    visible_at = {
-        key: (index[key]["observed_at"], 0) for key in case["evidence"]
-    }
+    visible_at = {k: (index[k]["observed_at"], 0) for k in case["evidence"]}
     downstream = {case["seed"]}
     for reverse in (False, True):
         reachable = {
             sender(seed) if reverse else recipient(seed): (seed["observed_at"], 0)
         }
         ordered = sorted(
-            trail,
-            key=lambda event: (event["event_time"], event["tx_id"]),
-            reverse=reverse,
+            trail, key=lambda e: (e["event_time"], e["tx_id"]), reverse=reverse
         )
-        for when, group in groupby(ordered, key=lambda event: event["event_time"]):
+        for when, group in groupby(ordered, key=lambda e: e["event_time"]):
             if (
                 reverse
                 and when > seed["event_time"]
@@ -132,61 +115,43 @@ def detail(events, home, case, hours=24):
             ):
                 continue
             arrivals = {}
-            for event in group:
-                source_account, target = (
-                    (recipient(event), sender(event))
-                    if reverse
-                    else (sender(event), recipient(event))
+            for e in group:
+                a, b = (
+                    (recipient(e), sender(e)) if reverse else (sender(e), recipient(e))
                 )
-                if source_account not in reachable:
+                if a not in reachable:
                     continue
-                anchor_time, depth = reachable[source_account]
-                available = (max(event["observed_at"], anchor_time), depth + 1)
-                key = event["tx_id"]
+                anchor_time, depth = reachable[a]
+                at = (max(e["observed_at"], anchor_time), depth + 1)
+                key = e["tx_id"]
                 if not reverse:
                     downstream.add(key)
-                visible_at[key] = min(visible_at.get(key, available), available)
-                arrivals[target] = min(arrivals.get(target, available), available)
-            for target, available in arrivals.items():
-                reachable[target] = min(reachable.get(target, available), available)
-
-    rows.sort(
-        key=lambda event: (
-            visible_at[event["tx_id"]],
-            event["observed_at"],
-            event["tx_id"],
-        )
-    )
-    rows = [
-        {**event, "linked_at": visible_at[event["tx_id"]][0]}
-        for event in rows
-    ]
+                visible_at[key] = min(visible_at.get(key, at), at)
+                arrivals[b] = min(arrivals.get(b, at), at)
+            for b, at in arrivals.items():
+                reachable[b] = min(reachable.get(b, at), at)
+    rows.sort(key=lambda e: (visible_at[e["tx_id"]], e["observed_at"], e["tx_id"]))
+    rows = [{**e, "linked_at": visible_at[e["tx_id"]][0]} for e in rows]
     withdrawals = [
-        event
-        for event in rows
-        if event["tx_id"] in downstream
-        and event["channel"].lower() in {"atm", "cash-out", "cash withdrawal"}
+        e
+        for e in rows
+        if e["tx_id"] in downstream
+        and e["channel"].lower() in {"atm", "cash-out", "cash withdrawal"}
     ]
     return {
         **case,
         "attribution": attribution,
         "events": rows,
         "external_banks": sorted(
-            {
-                bank
-                for event in rows
-                for bank in (event["from_bank"], event["to_bank"])
-                if bank != home
-            }
+            {b for e in rows for b in (e["from_bank"], e["to_bank"]) if b != home}
         ),
         "cashouts": [
             {
-                "id": event["tx_id"],
-                "event_time": event["event_time"],
-                "observed_at": event["observed_at"],
-                "lead_seconds": seconds(event["event_time"])
-                - seconds(case["observed_at"]),
+                "id": e["tx_id"],
+                "event_time": e["event_time"],
+                "observed_at": e["observed_at"],
+                "lead_seconds": seconds(e["event_time"]) - seconds(case["observed_at"]),
             }
-            for event in withdrawals
+            for e in withdrawals
         ],
     }
