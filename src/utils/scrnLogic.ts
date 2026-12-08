@@ -408,10 +408,10 @@ export function validateEvidenceRequestActionInput(
   if (!(['Choose', 'Defer', 'Reject'] as string[]).includes(action)) {
     return { valid: false, error: 'Select Choose, Defer, or Reject.' };
   }
-  if (rationale.trim().length < 8) {
-    return { valid: false, error: 'Provide a rationale of at least 8 characters.' };
+  if (typeof rationale !== 'string' || rationale.trim().length < 8 || rationale.length > 2000) {
+    return { valid: false, error: 'Provide a rationale between 8 and 2,000 characters.' };
   }
-  if (actor.trim().length < 3 || actor.trim().length > 80) {
+  if (typeof actor !== 'string' || actor.trim().length < 3 || actor.trim().length > 80) {
     return { valid: false, error: 'Enter an analyst label between 3 and 80 characters.' };
   }
   return { valid: true };

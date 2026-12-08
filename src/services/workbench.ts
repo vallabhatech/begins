@@ -213,6 +213,9 @@ export function createWorkbench(read = loadStore, write = saveStore, pause = del
     req: EvidenceRequestActionInput
   ): Promise<EvidenceRequestActionResponse> {
     await pause(140);
+    if (!req || typeof req !== 'object') {
+      throw new Error('A valid evidence-request decision payload is required.');
+    }
     const validation = validateEvidenceRequestActionInput(req.action, req.rationale, req.actor);
     if (!validation.valid) {
       throw new Error(validation.error);

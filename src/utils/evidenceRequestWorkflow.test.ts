@@ -121,6 +121,7 @@ test('held-out synthetic cases match the top-ranked request and measure decision
 test('evidence-request action validation requires a known action, rationale, and actor label', () => {
   assert.equal(validateEvidenceRequestActionInput('Choose', 'Record this option', 'Analyst A').valid, true);
   assert.equal(validateEvidenceRequestActionInput('Choose', 'short', 'Analyst A').valid, false);
+  assert.equal(validateEvidenceRequestActionInput('Choose', 'x'.repeat(2001), 'Analyst A').valid, false);
   assert.equal(validateEvidenceRequestActionInput('Defer', 'Valid rationale', 'A').valid, false);
   assert.equal(validateEvidenceRequestActionInput('Reject', 'Valid rationale', 'Analyst A').valid, true);
 });
@@ -177,7 +178,17 @@ test('workbench rejects stale or invalid evidence-request actions without changi
       rationale: 'short',
       actor: 'Analyst A',
     }),
-    /at least 8 characters/
+    /between 8 and 2,000 characters/
+  );
+  await assert.rejects(
+    api.recordEvidenceRequestAction({
+      case_id: caseItem.id,
+      recommendation_id: caseItem.id + ':beneficiary-ownership',
+      action: 'Choose',
+      rationale: 'x'.repeat(2001),
+      actor: 'Analyst A',
+    }),
+    /between 8 and 2,000 characters/
   );
   assert.equal(state.cases.find((item) => item.id === caseItem.id)?.evidence_request_actions?.length ?? 0, 0);
 });

@@ -26,7 +26,7 @@ export function EvidenceRequestPanel({ caseItem, onRecordAction }: EvidenceReque
 
     const rationale = (rationales[recommendationId] ?? '').trim();
     if (rationale.length < 8) {
-      setError('Enter a rationale of at least 8 characters before recording this decision.');
+      setError('Enter a rationale between 8 and 2,000 characters before recording this decision.');
       setNotice(null);
       return;
     }
@@ -141,6 +141,7 @@ export function EvidenceRequestPanel({ caseItem, onRecordAction }: EvidenceReque
                 <textarea
                   id={`evidence-request-rationale-${recommendation.catalog_id}`}
                   rows={2}
+                  maxLength={2000}
                   value={rationales[recommendation.id] ?? ''}
                   onChange={(event) => setRationales((current) => ({
                     ...current,
