@@ -3,7 +3,7 @@
 **Challenge:** Virtusa Jatayu Season 6 — Use Case 2: Forward Deployed Engineering, Behavioral Fraud Intelligence  
 ## Investigate an unseen ledger
 
-Open [Ledger intake](https://begins-amber.vercel.app/ingest) or run Docker and open http://localhost:8000/ingest. The public intake processes the CSV inside the browser tab. The local intake persists imports, case projections and the audit history in PostgreSQL. The original five-scenario desk is at /.
+Open [Ledger intake](https://begins-amber.vercel.app/ingest) or run Docker and open http://localhost:8000/ingest. The public intake processes the CSV inside the browser tab and persists each home-bank workspace in that browser's IndexedDB across refreshes. The local intake persists imports, case projections, revisions and analyst activity in PostgreSQL. The original five-scenario desk is at /.
 
 **Three-minute demonstration**
 
