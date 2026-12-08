@@ -117,10 +117,12 @@ function InvestigatorCaseRecord({
   record,
   home,
   onRecordChanged,
+  visibleEventIds,
 }: {
   record: Detail;
   home: string;
   onRecordChanged: (updated: Detail) => void;
+  visibleEventIds: Set<string>;
 }) {
   const [actor, setActor] = useState("Demo Analyst");
   const [action, setAction] = useState<ReviewEvent["action"]>("Escalate");
@@ -133,6 +135,9 @@ function InvestigatorCaseRecord({
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const visibleDisclosures = record.disclosures.filter((disclosure) =>
+    disclosure.transaction_ids.every((id) => visibleEventIds.has(id)),
+  );
 
   useEffect(() => {
     setAssignedTo(record.review.assigned_to ?? "");
@@ -218,26 +223,27 @@ function InvestigatorCaseRecord({
 
       <div className="space-y-2">
         <h3 className="font-semibold">Partner disclosure provenance</h3>
+        {visibleDisclosures.map((disclosure) => (
+          <article key={disclosure.disclosure_id} className="border rounded p-3 text-sm">
+            <div className="font-semibold">
+              {disclosure.source_bank} · {disclosure.disclosure_id}
+            </div>
+            <p className="text-xs text-amber-800">
+              {disclosure.attestation_status.replaceAll("_", " ")}
+            </p>
+            <p className="text-xs text-slate-600">Partner response received {clock(disclosure.received_at)}</p>
+            {disclosure.records.map((entry) => (
+              <p key={entry.transaction_id} className="mt-2 text-xs text-slate-700">
+                {entry.transaction_id} · source observed {entry.source_observed_at ? clock(entry.source_observed_at) : "not supplied"} · received {clock(entry.received_at)} · path linked {clock(entry.linked_at)}
+              </p>
+            ))}
+          </article>
+        ))}
         {record.disclosures.length === 0 ? (
           <p className="text-sm text-slate-600">No partner disclosure is visible in this case.</p>
-        ) : (
-          record.disclosures.map((disclosure) => (
-            <article key={disclosure.disclosure_id} className="border rounded p-3 text-sm">
-              <div className="font-semibold">
-                {disclosure.source_bank} · {disclosure.disclosure_id}
-              </div>
-              <p className="text-xs text-amber-800">
-                {disclosure.attestation_status.replaceAll("_", " ")}
-              </p>
-              <p className="text-xs text-slate-600">Partner response received {clock(disclosure.received_at)}</p>
-              {disclosure.records.map((entry) => (
-                <p key={entry.transaction_id} className="mt-2 text-xs text-slate-700">
-                  {entry.transaction_id} · source observed {entry.source_observed_at ? clock(entry.source_observed_at) : "not supplied"} · received {clock(entry.received_at)} · path linked {clock(entry.linked_at)}
-                </p>
-              ))}
-            </article>
-          ))
-        )}
+        ) : visibleDisclosures.length < record.disclosures.length ? (
+          <p className="text-xs text-slate-500">Additional partner provenance will appear when its evidence path becomes available in the replay.</p>
+        ) : null}
         <p className="text-xs text-slate-500">
           Source and actor labels are caller-declared, not identity-verified. Source verification and authenticated analyst identity remain part of prerequisite issue #4.
         </p>
@@ -361,7 +367,12 @@ function DeskReplay({
       <p>
         {record.account[1]} · {record.id} · UTC
       </p>
-      <InvestigatorCaseRecord record={record} home={home} onRecordChanged={onRecordChanged} />
+      <InvestigatorCaseRecord
+        record={record}
+        home={home}
+        onRecordChanged={onRecordChanged}
+        visibleEventIds={seen}
+      />
       <label>
         Review policy{" "}
         <select
