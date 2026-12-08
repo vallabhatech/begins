@@ -30,8 +30,19 @@ def dispatch(q):
     if q["op"] == "import":
         new, receipt = collect(events, q["text"], home, q["source"], q["received"])
         if new:
+            new_cases, _ = discover(
+                events + new,
+                home,
+                candidate_ids={event["tx_id"] for event in new},
+            )
+            known_case_ids = {case["id"] for case in cases}
+            cases.extend(
+                case for case in new_cases if case["id"] not in known_case_ids
+            )
+            cases.sort(
+                key=lambda case: (-case["score"], case["observed_at"], case["seed"])
+            )
             events = events + new
-            cases, _ = discover(events, home)
             workspaces[home] = (events, cases, audit + [receipt])
         return receipt
     if q["op"] == "detail":
