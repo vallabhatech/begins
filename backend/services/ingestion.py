@@ -26,6 +26,24 @@ def _executemany(db, statement, rows):
         cursor.close()
 
 
+def _identity_method(event):
+    method = event.get("identity_method")
+    if method:
+        return method
+    # Infer the old adapter's exact synthetic ID shape, not just its prefix:
+    # a canonical bank ID is allowed to begin with the letters "ibm-".
+    parts = event["tx_id"].split("-")
+    if (
+        len(parts) == 3
+        and parts[0] == "ibm"
+        and len(parts[1]) == 64
+        and all(char in "0123456789abcdef" for char in parts[1].lower())
+        and parts[2].isdigit()
+    ):
+        return "content-fingerprint-occurrence"
+    return "source-transaction-id"
+
+
 def _existing_rows(db, parameter, home, tx_ids):
     found = {}
     # Keep SQLite below its conservative bind-parameter limit.
@@ -39,12 +57,7 @@ def _existing_rows(db, parameter, home, tx_ids):
         ).fetchall()
         for (payload,) in rows:
             event = json.loads(payload)
-            event.setdefault(
-                "identity_method",
-                "content-fingerprint-occurrence"
-                if event["tx_id"].startswith("ibm-")
-                else "source-transaction-id",
-            )
+            event.setdefault("identity_method", _identity_method(event))
             found[event["tx_id"]] = event
     return list(found.values())
 
