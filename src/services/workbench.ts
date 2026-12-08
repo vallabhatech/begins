@@ -360,6 +360,22 @@ export function createWorkbench(read = loadStore, write = saveStore, pause = del
     const now = new Date().toISOString();
     const nextVersionNum = existing.version_history.length + 1;
     const nextVersion = `v1.${nextVersionNum}-draft`;
+    const historyWithCurrentSnapshot = existing.version_history.some((entry) => entry.version === existing.version)
+      ? existing.version_history.map((entry) =>
+          entry.version === existing.version && !entry.policy_snapshot
+            ? { ...entry, policy_snapshot: policySnapshot(existing) }
+            : entry
+        )
+      : [
+          ...existing.version_history,
+          {
+            version: existing.version,
+            timestamp: existing.updated_at,
+            actor: existing.reviewer ?? existing.owner,
+            policy_snapshot: policySnapshot(existing),
+            summary: 'Legacy policy snapshot captured before the first versioned edit.',
+          },
+        ];
     const updated: TypologyCandidate = {
       ...existing,
       ...updates,
@@ -369,18 +385,18 @@ export function createWorkbench(read = loadStore, write = saveStore, pause = del
       version: nextVersion,
       updated_at: now,
       version_history: [
-        ...existing.version_history,
+        ...historyWithCurrentSnapshot,
         {
           version: nextVersion,
           timestamp: now,
           actor: 'Demo Analyst',
-          previous_conditions: existing.conditions,
+          previous_conditions: existing.conditions.map((condition) => ({ ...condition })),
           previous_version: existing.version,
-          policy_snapshot: policySnapshot(existing),
           summary: 'Updated structured conditions or exclusions in Draft.',
         },
       ],
     };
+    updated.version_history[updated.version_history.length - 1].policy_snapshot = policySnapshot(updated);
 
     store.audit_events.unshift({
       id: crypto.randomUUID(), timestamp: now, target_type: 'candidate', target_id: candidateId,
@@ -456,6 +472,22 @@ export function createWorkbench(read = loadStore, write = saveStore, pause = del
       ? ([...existing.version_history].reverse().find((entry) => entry.version !== existing.version && entry.policy_snapshot)?.policy_snapshot
         ?? policySnapshot(existing))
       : undefined;
+    const historyWithCurrentSnapshot = existing.version_history.some((entry) => entry.version === existing.version)
+      ? existing.version_history.map((entry) =>
+          entry.version === existing.version && !entry.policy_snapshot
+            ? { ...entry, policy_snapshot: policySnapshot(existing) }
+            : entry
+        )
+      : [
+          ...existing.version_history,
+          {
+            version: existing.version,
+            timestamp: existing.updated_at,
+            actor: existing.reviewer ?? existing.owner,
+            policy_snapshot: policySnapshot(existing),
+            summary: 'Legacy policy snapshot captured before the first versioned transition.',
+          },
+        ];
     const restoredPolicy = previousSnapshot ? {
       title: previousSnapshot.title,
       description: previousSnapshot.description,
@@ -473,7 +505,7 @@ export function createWorkbench(read = loadStore, write = saveStore, pause = del
       version: nextVersion,
       updated_at: now,
       version_history: [
-        ...existing.version_history,
+        ...historyWithCurrentSnapshot,
         {
           version: nextVersion,
           timestamp: now,

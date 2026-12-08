@@ -241,6 +241,10 @@ test('promotion requires an exact-version passing gate and rollback keeps old re
 
   const approved = await api.transitionCandidateStatus(approval);
   assert.equal(approved.status, 'Approved (Demo Only)');
+  assert.equal(
+    approved.version_history.find((entry) => entry.version === 'v2.1-shadow')?.policy_snapshot?.version,
+    'v2.1-shadow'
+  );
   assert.equal(approved.version, 'v3.0-approved-demo');
   assert.equal(state.replay_runs[0].candidate_version, 'v2.1-shadow');
 
