@@ -298,7 +298,7 @@ const EVIDENCE_REQUEST_CATALOG: EvidenceRequestCatalogEntry[] = [
     ],
     potential_decision_effect: 'A new enrollment or unusual authentication path may justify further review; a known session may weaken a device-compromise hypothesis without resolving the underlying payment dispute.',
     rationale: 'Device, session, authentication, or security telemetry is explicitly marked unavailable.',
-    match: (_caseItem, gaps) => matchingGaps(gaps, /device|session|authenticat|telemetry/i),
+    match: (_caseItem, gaps) => matchingGaps(gaps, /device|session|authenticat|security event|enrollment/i),
   },
   {
     catalog_id: 'recipient-ledger',
