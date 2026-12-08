@@ -63,7 +63,7 @@ jobs:
       - name: Test incremental ingestion, rollback, and SQLite migrations
         run: python -m unittest backend.test_incremental_ingestion
       - name: Verify populated PostgreSQL schema upgrade and rollback
-        run: docker compose exec -T desk python backend/check_schema_migrations.py
+        run: docker compose exec -T desk python -m backend.check_schema_migrations
       - run: python backend/check_ledger.py
       - run: python backend/check.py
       - if: failure()
@@ -112,7 +112,7 @@ jobs:
         run: python -m pip install -r backend/requirements.txt
       - name: Run incremental PostgreSQL throughput benchmarks
         run: |
-          python backend/benchmark_ingestion.py \
+          python -m backend.benchmark_ingestion \
             --counts 10000 100000 1000000 \
             --batch-size 10000 \
             --output benchmark-results/ledger-ingestion.json

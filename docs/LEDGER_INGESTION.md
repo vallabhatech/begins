@@ -65,7 +65,7 @@ Run the PostgreSQL benchmark on the local Compose database:
 
 ~~~sh
 docker compose up -d db
-DATABASE_URL=postgresql://scrn:synthetic@localhost:5432/scrn python backend/benchmark_ingestion.py --counts 10000 100000 1000000 --batch-size 10000 --output benchmark-results/ledger-ingestion.json
+DATABASE_URL=postgresql://scrn:synthetic@localhost:5432/scrn python -m backend.benchmark_ingestion --counts 10000 100000 1000000 --batch-size 10000 --output benchmark-results/ledger-ingestion.json
 ~~~
 
 The GitHub Actions ledger-scale-benchmark job runs the same 10k/100k/1M sequence against PostgreSQL 16 and uploads the machine report as the ledger-ingestion-benchmark artifact for 30 days. The artifact is the measured record for that CI runner; do not copy a throughput number into product claims without retaining its machine and database context. CI runner measurements are not a bank production SLA.
