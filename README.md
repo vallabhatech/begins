@@ -3,7 +3,7 @@
 **Challenge:** Virtusa Jatayu Season 6 — Use Case 2: Forward Deployed Engineering, Behavioral Fraud Intelligence  
 ## Investigate an unseen ledger
 
-Open [Ledger intake](https://begins-amber.vercel.app/ingest) or run Docker and open `http://localhost:8000/ingest`. The public intake processes the CSV inside the browser tab. The local intake persists imports, case projections and the audit history in PostgreSQL. The original five-scenario desk is at `/`.
+Open [Ledger intake](https://begins-amber.vercel.app/ingest) or run Docker and open http://localhost:8000/ingest. The public intake processes the CSV inside the browser tab. The local intake persists imports, case projections and the audit history in PostgreSQL. The original five-scenario desk is at /.
 
 **Three-minute demonstration**
 
@@ -18,9 +18,9 @@ Open [Ledger intake](https://begins-amber.vercel.app/ingest) or run Docker and o
 
 Install Docker with Compose, clone this repository, and run:
 
-```sh
+~~~sh
 docker compose up --build
-```
+~~~
 
 Open http://localhost:8000. FastAPI serves the built React app and runs the same TypeScript investigation rules used by the public Vercel demo. PostgreSQL stores the shared local workspace in a named volume. The public demo stores each visitor's work in their browser. The local stack is intended for a single trusted analyst on a laptop.
 
@@ -34,23 +34,24 @@ Open http://localhost:8000. FastAPI serves the built React app and runs the same
 
 ## Evaluate
 
-Run `python backend/check.py` against a **disposable running local workspace**. It resets the demo, checks the transfer chain and disposition, compares replay results, and prints elapsed assembly time. CI runs the same check with PostgreSQL. Fixture reference labels cover three simulated scam chains and two controls. Rule evaluation uses numerical evidence before reading evaluation labels. The typical ticket is a seeded proxy for the customer median. Cash-out timing comes from fixture timestamps. Text exclusions and evidence requirements are reviewer annotations.
+Run **python backend/check.py** against a **disposable running local workspace**. It resets the demo, checks the transfer chain and disposition, compares replay results, and prints elapsed assembly time. CI runs the same check with PostgreSQL. Fixture reference labels cover three simulated scam chains and two controls. Rule evaluation uses numerical evidence before reading evaluation labels. The typical ticket is a seeded proxy for the customer median. Cash-out timing comes from fixture timestamps. Text exclusions and evidence requirements are reviewer annotations.
 
 To measure human review time, give a reviewer the same raw events and ask them to identify the onward accounts, withdrawal status and evidence IDs. Record elapsed time and correctness, then repeat with the desk on a comparable unseen case. No timed human comparison has been collected.
 
 ## Architecture
 
-The API contract is visible at http://localhost:8000/docs. The frontend calls named workbench operations under `/api/workbench/`. FastAPI serializes each read or mutation inside a database transaction. A short-lived Node worker executes the shared rules. The database keeps ordered case, candidate, replay and audit records, plus the synthetic entity and transaction catalog. Evidence and account links are embedded in each case. This layout favors reproducibility on five small scenarios. Performance at bank volumes has not been evaluated.
+The API contract is visible at http://localhost:8000/docs. The frontend calls named workbench operations under /api/workbench/. FastAPI serializes each read or mutation inside a database transaction. A short-lived Node worker executes the shared rules. The database keeps ordered case, candidate, replay and audit records, plus the synthetic entity and transaction catalog. Evidence and account links are embedded in each case. This layout favors reproducibility on five small scenarios. Performance at bank volumes has not been evaluated.
 
 ## Documentation
 
 - [Product brief and scope](docs/PRODUCT_AND_SCOPE.md)
 - [System architecture](docs/ARCHITECTURE.md)
 - [Data and detection design](docs/DATA_AND_DETECTION.md)
+- [SCRN requirements and exit criteria](docs/REQUIREMENTS.md)
+- [Architecture decision records](docs/decisions/README.md)
 - [Privacy and governance](docs/PRIVACY_AND_GOVERNANCE.md)
 - [Evaluation and demo plan](docs/EVALUATION_AND_DEMO.md)
 - [Implementation roadmap](docs/IMPLEMENTATION_ROADMAP.md)
-
 
 ## Recorded walkthrough
 
