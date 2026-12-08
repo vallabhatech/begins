@@ -80,54 +80,175 @@ def profile(history, t, account):
     }
 
 
-def bounds(paid, suspect, known_other=None):
-    """One proposed source, immediately before this debit. Unknown opening balance is unbounded."""
-    if paid <= 0:
+def bounds(paid, suspect):
+    """Conservative source-share bounds when the account's opening balance is unknown."""
+    if paid <= 0 or suspect <= 0:
         return None
-    upper = min(paid, suspect) / paid
-    lower = (
-        max(Decimal(0), paid - known_other) / paid
-        if known_other is not None
-        else Decimal(0)
-    )
+    upper = min(paid, suspect)
     return {
-        "min_tainted_share": float(lower),
-        "max_tainted_share": float(upper),
-        "pro_rata_share": (
-            float(suspect / (suspect + known_other))
-            if known_other is not None and suspect + known_other
-            else None
+        "min_tainted_share": 0.0,
+        "max_tainted_share": float(upper / paid),
+        "min_tainted_amount": "0",
+        "max_tainted_amount": format(upper, "f"),
+        "status": "BOUNDED_UNKNOWN_OPENING_BALANCE",
+        "bounds_basis": (
+            "The lower bound remains zero because an unobserved opening balance may fund "
+            "the debit. The upper bound cannot exceed either the nominated source credit "
+            "or the target debit."
         ),
-        "status": "MIXED_POOL_UNCERTAINTY",
     }
 
 
 def allocation(history, account, seed, credit):
-    # Point estimates assume the minimum opening funds required by the visible ledger.
+    """Estimate one source credit's contribution using visible, same-currency movements.
+
+    FIFO and pro-rata values are conditional estimates under the minimum opening balance
+    consistent with the visible movements and target debit. They are not ownership proof.
+    """
+    paid = Decimal(seed["amount"])
+    if not credit:
+        return {
+            "min_tainted_share": None,
+            "max_tainted_share": None,
+            "fifo_share": None,
+            "pro_rata_share": None,
+            "assumed_opening": None,
+            "status": "UNCOMPUTABLE",
+            "estimate_status": "UNAVAILABLE",
+            "reason": "MISSING_SOURCE_CREDIT",
+            "currency": account[2],
+            "source_amount": None,
+            "debit_amount": format(paid, "f"),
+            "known_prior_debit_amount": "0",
+            "known_prior_debit_count": 0,
+            "known_prior_credit_amount": "0",
+            "known_prior_credit_count": 0,
+            "visible_movement_count": 0,
+            "ambiguous_event_times": [],
+            "opening_balance_assumption": None,
+        }
+
+    suspect = Decimal(credit["received"])
+    source_currency = recipient(credit)[2]
+    debit_currency = sender(seed)[2]
+    metadata = {
+        "currency": account[2],
+        "source_currency": source_currency,
+        "debit_currency": debit_currency,
+        "source_amount": format(suspect, "f"),
+        "debit_amount": format(paid, "f"),
+        "known_prior_debit_amount": "0",
+        "known_prior_debit_count": 0,
+        "known_prior_credit_amount": "0",
+        "known_prior_credit_count": 0,
+        "visible_movement_count": 0,
+        "ambiguous_event_times": [],
+        "opening_balance_assumption": (
+            "Minimum opening balance needed to keep visible same-currency movements "
+            "non-negative and to fund the target debit."
+        ),
+    }
+
+    def unavailable(reason):
+        return {
+            **metadata,
+            "min_tainted_share": None,
+            "max_tainted_share": None,
+            "fifo_share": None,
+            "pro_rata_share": None,
+            "assumed_opening": None,
+            "status": "UNCOMPUTABLE",
+            "estimate_status": "UNAVAILABLE",
+            "reason": reason,
+        }
+
+    if paid <= 0:
+        return unavailable("NON_POSITIVE_TARGET_DEBIT")
+    if suspect <= 0:
+        return unavailable("NON_POSITIVE_SOURCE_CREDIT")
+    if sender(seed) != account or recipient(credit) != account:
+        return unavailable("SOURCE_AND_DEBIT_ACCOUNT_OR_CURRENCY_MISMATCH")
+    source_time = seconds(credit["event_time"])
+    debit_time = seconds(seed["event_time"])
+    if source_time >= debit_time:
+        return unavailable("SOURCE_NOT_STRICTLY_BEFORE_TARGET_DEBIT")
+    if seconds(credit["observed_at"]) >= seconds(seed["observed_at"]):
+        return unavailable("SOURCE_NOT_AVAILABLE_AT_DEBIT_DECISION")
+
     movements = []
     for _, row in history:
         if row["event_time"] > seed["event_time"] or sender(row) == recipient(row):
             continue
-        delta = (
-            Decimal(row["received"])
-            if recipient(row) == account
-            else -Decimal(row["amount"])
-        )
-        movements.append((row["event_time"], row["tx_id"], delta))
-    movements.sort()
-    paid = Decimal(seed["amount"])
+        if recipient(row) == account:
+            delta = Decimal(row["received"])
+        elif sender(row) == account:
+            delta = -Decimal(row["amount"])
+        else:
+            continue
+        movements.append((row["event_time"], row["tx_id"], delta, row))
+    movements.sort(key=lambda item: (item[0], item[1]))
+
+    if not any(row["tx_id"] == credit["tx_id"] for _, _, _, row in movements):
+        return unavailable("SOURCE_CREDIT_OUTSIDE_VISIBLE_HISTORY")
+
+    prior_debits = [
+        row for _, _, delta, row in movements
+        if sender(row) == account
+        and source_time < seconds(row["event_time"]) < debit_time
+        and delta < 0
+    ]
+    prior_credits = [
+        row for _, _, delta, row in movements
+        if row["tx_id"] != credit["tx_id"]
+        and recipient(row) == account
+        and source_time < seconds(row["event_time"]) < debit_time
+        and delta > 0
+    ]
+    known_debits = sum((Decimal(row["amount"]) for row in prior_debits), Decimal(0))
+    known_credits = sum((Decimal(row["received"]) for row in prior_credits), Decimal(0))
+    metadata.update(
+        known_prior_debit_amount=format(known_debits, "f"),
+        known_prior_debit_count=len(prior_debits),
+        known_prior_credit_amount=format(known_credits, "f"),
+        known_prior_credit_count=len(prior_credits),
+        visible_movement_count=len(movements),
+    )
+
+    # A transaction-id tie-break would invent a FIFO order for simultaneous ledger
+    # movements. Preserve the conservative bounds, but withhold point estimates.
+    event_counts = Counter(event_time for event_time, _, _, _ in movements)
+    ambiguous = sorted(ts for ts, count in event_counts.items() if count > 1)
+    if ambiguous:
+        conservative = bounds(paid, suspect)
+        return {
+            **metadata,
+            **conservative,
+            "fifo_share": None,
+            "pro_rata_share": None,
+            "assumed_opening": None,
+            "status": "BOUNDS_ONLY",
+            "estimate_status": "AMBIGUOUS_EQUAL_EVENT_TIME",
+            "reason": (
+                "Multiple same-currency movements share an event timestamp. Their "
+                "intra-timestamp order is unknown, so FIFO and pro-rata point estimates "
+                "are withheld rather than ordered by transaction ID."
+            ),
+            "ambiguous_event_times": ambiguous,
+        }
+
     balance = Decimal(0)
     low = Decimal(0)
-    for _, _, delta in movements:
+    for _, _, delta, _ in movements:
         balance += delta
         low = min(low, balance)
     opening = max(-low, paid - balance)
+
     balance = opening
-    share = Decimal(0)
     ahead = opening
     fifo = Decimal(0)
+    share = Decimal(0)
     seen = False
-    for _, tx, delta in movements:
+    for _, tx, delta, row in movements:
         if delta > 0:
             if tx == credit["tx_id"]:
                 share += delta
@@ -136,18 +257,34 @@ def allocation(history, account, seed, credit):
             elif not seen:
                 ahead += delta
         else:
-            share *= 1 + delta / balance if balance else 0
             debit = -delta
-            use = min(ahead, debit)
-            ahead -= use
-            fifo = max(Decimal(0), fifo - (debit - use))
+            share *= max(Decimal(0), (balance - debit) / balance) if balance else 0
+            if not seen:
+                ahead = max(Decimal(0), ahead - debit)
+            else:
+                use = min(ahead, debit)
+                ahead -= use
+                fifo = max(Decimal(0), fifo - (debit - use))
         balance += delta
-    result = bounds(paid, Decimal(credit["received"]))
+
+    result = bounds(paid, suspect)
     if result:
         result.update(
-            pro_rata_share=float(share / balance) if balance else None,
+            **metadata,
             fifo_share=float(min(fifo, max(Decimal(0), paid - ahead)) / paid),
-            assumed_opening=str(opening),
+            pro_rata_share=float(share / balance) if balance else None,
+            assumed_opening=format(opening, "f"),
+            estimate_status="CONDITIONAL_MINIMUM_OPENING_BALANCE",
+            estimate_assumption=(
+                "Prior debits consume earlier FIFO funds first. Pro-rata debits reduce "
+                "the nominated credit in proportion to its share of the visible pool. "
+                "Only movements in the account's exact currency are included."
+            ),
+            limitations=[
+                "The actual opening balance is not supplied; the minimum consistent balance is an assumption.",
+                "Unobserved transactions and incomplete source history can change FIFO and pro-rata estimates.",
+                "The bounds are not proof of beneficial ownership, tracing certainty, or recoverable funds.",
+            ],
         )
     return result
 

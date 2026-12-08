@@ -32,17 +32,42 @@ interface LedgerRow {
   amount: string;
   currency: string;
   source_bank: string;
+  source_observed_at: string;
+  link_depth: number;
+  link_path: string[];
+  link_direction: string;
 }
 interface Detail extends Candidate {
   events: LedgerRow[];
   attribution_source: string;
   attribution: {
-    min_tainted_share: number;
-    max_tainted_share: number;
-    fifo_share: number;
-    pro_rata_share: number;
-    assumed_opening: string;
+    min_tainted_share: number | null;
+    max_tainted_share: number | null;
+    fifo_share: number | null;
+    pro_rata_share: number | null;
+    assumed_opening: string | null;
+    status: string;
+    estimate_status: string;
+    reason?: string;
+    currency: string;
+    source_amount: string | null;
+    debit_amount: string;
+    known_prior_debit_amount: string;
+    known_prior_debit_count: number;
+    known_prior_credit_amount: string;
+    known_prior_credit_count: number;
+    opening_balance_assumption?: string;
+    estimate_assumption?: string;
+    bounds_basis?: string;
+    limitations?: string[];
   };
+  trail_boundaries: {
+    bank: string;
+    account: string;
+    currency: string;
+    status: string;
+    last_transaction_ids: string[];
+  }[];
   cashouts: {
     id: string;
     event_time: string;
@@ -63,9 +88,9 @@ interface Queue {
 }
 const btn =
   "border border-slate-300 bg-white rounded px-3 py-2 hover:border-slate-600 disabled:opacity-50";
-const pct = (n: number) => (n * 100).toFixed(1) + "%";
+const pct = (n: number | null) => n == null ? "Not available" : (n * 100).toFixed(1) + "%";
 const clock = (s: string) => s.replace("T", " ").replace(".000000+00:00", "Z");
-const pctSpan = (lo: number, hi: number) => pct(lo) + " to " + pct(hi);
+const pctSpan = (lo: number | null, hi: number | null) => pct(lo) + " to " + pct(hi);
 function DeskReplay({ record, home }: { record: Detail; home: string }) {
   const [step, setStep] = useState(0);
   const [mode, setMode] = useState<"fixed" | "behavioral">("behavioral");
@@ -156,20 +181,38 @@ function DeskReplay({ record, home }: { record: Detail; home: string }) {
           <h3 className="font-semibold">Funds mixing uncertainty</h3>
           <p>
             Possible share of this debit from {record.attribution_source} ·{" "}
-            {pctSpan(a.min_tainted_share, a.max_tainted_share)}
+            {a.status === "UNCOMPUTABLE"
+              ? "Not computable"
+              : pctSpan(a.min_tainted_share, a.max_tainted_share)}
           </p>
-          <meter
-            aria-label="Maximum attributable share"
-            min={0}
-            max={1}
-            value={a.max_tainted_share}
-          />
+          {a.max_tainted_share !== null && (
+            <meter
+              aria-label="Maximum attributable share"
+              min={0}
+              max={1}
+              value={a.max_tainted_share}
+            />
+          )}
           <p>
-            FIFO {pct(a.fifo_share)} · Pro rata {pct(a.pro_rata_share)}. Both
-            estimates assume an opening balance of {a.assumed_opening}{" "}
-            {record.account[2]} over the visible history. The actual opening
-            balance is unknown.
+            Same-currency prior movements · {a.known_prior_debit_count} debit(s)
+            totaling {a.known_prior_debit_amount} {a.currency};{" "}
+            {a.known_prior_credit_count} later credit(s) totaling{" "}
+            {a.known_prior_credit_amount} {a.currency}.
           </p>
+          {a.estimate_status === "AMBIGUOUS_EQUAL_EVENT_TIME" ? (
+            <p>{a.reason} The bounds remain conservative; FIFO and pro-rata
+              estimates are withheld rather than inventing an order.</p>
+          ) : a.status === "UNCOMPUTABLE" ? (
+            <p>Attribution unavailable: {a.reason}. No ownership conclusion is implied.</p>
+          ) : (
+            <p>
+              FIFO {pct(a.fifo_share)} · Pro rata {pct(a.pro_rata_share)} under
+              the minimum assumed opening balance of {a.assumed_opening}{" "}
+              {a.currency}. {a.estimate_assumption} The actual opening balance
+              and completeness of the visible ledger are unknown.
+            </p>
+          )}
+          <p className="text-sm text-slate-600">{a.bounds_basis}</p>
         </div>
       )}
       <ol className="divide-y">
@@ -178,13 +221,34 @@ function DeskReplay({ record, home }: { record: Detail; home: string }) {
             <strong>{r.tx_id}</strong> · {r.amount} {r.currency} · {r.from_bank}
             /{r.from_account} → {r.to_bank}/{r.to_account}
             <p>
-              Occurred {clock(r.event_time)} · Received {clock(r.observed_at)}
-              {r.linked_at !== r.observed_at &&
-                " · Linked " + clock(r.linked_at)}
+              Source {r.source_bank} · Occurred {clock(r.event_time)} · Source
+              observed {clock(r.source_observed_at)} · Received {clock(r.observed_at)}
+              {r.linked_at !== r.observed_at && " · Linked " + clock(r.linked_at)}
             </p>
+            {r.link_depth > 0 && (
+              <p className="text-sm text-slate-600">
+                {r.link_direction} path · {r.link_depth} hop(s) · {r.link_path.join(" → ")}
+              </p>
+            )}
           </li>
         ))}
       </ol>
+      {step === record.events.length && (
+        <section className="border bg-white p-3 space-y-2">
+          <h3 className="font-semibold">Disclosed trail boundaries</h3>
+          {record.trail_boundaries.map((boundary) => (
+            <p key={boundary.bank + boundary.account + boundary.currency}>
+              <b>{boundary.bank}/{boundary.account}</b> · {boundary.currency} ·{" "}
+              {boundary.status === "EXTERNAL_UNOBSERVED"
+                ? "External trail ends here; no partner-sourced onward record is disclosed."
+                : boundary.status === "DISCLOSED_TRAIL_END"
+                  ? "End of the currently disclosed bank trail."
+                  : "End of the available home-ledger trail."}
+              {" "}Last record(s): {boundary.last_transaction_ids.join(", ")}
+            </p>
+          ))}
+        </section>
+      )}
       {step === record.events.length && (
         <div>
           <b>Completed replay</b>

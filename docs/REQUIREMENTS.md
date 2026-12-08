@@ -64,7 +64,7 @@ There are two distinct application paths. The five-scenario workbench uses a typ
 **Requirement:** anchor a case to its triggering debit, include trigger evidence, and assemble only time-respecting paths within a bounded event-time horizon. Keep external institutions and cash-out observations identifiable.
 - **Normal:** case detail includes trigger/evidence, available linked events, external banks, attribution bounds, and cash-out observations. Default horizon is 24 hours; route accepts 1–168 hours.
 - **Failure:** unknown case returns HTTP 404; invalid horizon returns HTTP 422; an unavailable bridge is not assumed to connect events.
-- **Exit:** evidence IDs are preserved; path ordering is deterministic; tests cover a missing/late bridge and cash-out occurrence versus receipt time.
+- **Exit:** evidence IDs and source institution/time provenance are preserved; every linked edge exposes its earliest path-availability time and deterministic transaction-ID path; the response reports terminal disclosed-trail boundaries; tests cover late bridges, row reorder, equal receipt/event times, prior debits, mixed currencies, and uncomputable bounds.
 - **Status:** Implemented — prototype.
 - **Evidence:** [case detail](../backend/services/discovery.py), [time-respecting traversal](../backend/services/case_assembler.py), [discovery API](../backend/ledger_api.py), [discovery tests](../backend/test_discovery.py).
 

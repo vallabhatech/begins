@@ -69,18 +69,19 @@ def discover(events, home, hours=24):
 
 def detail(events, home, case, hours=24):
     index = {e["tx_id"]: e for e in events}
-    trail = assemble(events, index[case["seed"]], hours)
-    # Include trigger evidence (e.g. inbound to the sender) even on equal-time boundaries.
+    seed_id = case["seed"]
+    if seed_id not in index:
+        raise ValueError("Case seed is missing from the ledger")
+    seed = index[seed_id]
+    trail = assemble(events, seed, hours)
     related = {e["tx_id"]: e for e in trail}
     for key in case["evidence"]:
-        related[key] = index[key]
-    rows = sorted(related.values(), key=lambda e: (e["observed_at"], e["tx_id"]))
-    # A historical event behind a later-received bridge becomes visible only when
-    # the whole path is supported. Propagate the latest receipt along each path.
+        if key in index:
+            related[key] = index[key]
+
     from .case_assembler import sender, recipient, allocation, DAY
     from itertools import groupby
 
-    seed = index[case["seed"]]
     account = sender(seed)
     receipt = seconds(seed["observed_at"])
     prior = [
@@ -89,62 +90,175 @@ def detail(events, home, case, hours=24):
         if account in (sender(e), recipient(e))
         and receipt - 30 * DAY <= seconds(e["observed_at"]) < receipt
     ]
-    attribution = allocation(prior, account, seed, index[case["attribution_source"]])
-    visible_at = {k: (index[k]["observed_at"], 0) for k in case["evidence"]}
-    downstream = {case["seed"]}
+    attribution = allocation(
+        prior, account, seed, index.get(case.get("attribution_source"))
+    )
+
+    # A path becomes knowable only when every edge on it has been received.
+    # The minimum key is (first available time, hop count, transaction-id path,
+    # direction), making equal-time alternatives deterministic and row-order safe.
+    best = {
+        seed_id: (
+            seed["observed_at"],
+            0,
+            (seed_id,),
+            "seed",
+        )
+    }
+    for key in case["evidence"]:
+        if key in index:
+            row = index[key]
+            best[key] = (
+                row["observed_at"],
+                0,
+                (key,),
+                "trigger_evidence",
+            )
+
+    downstream = {seed_id}
+    seed_time = seconds(seed["event_time"])
     for reverse in (False, True):
+        anchor = sender(seed) if reverse else recipient(seed)
         reachable = {
-            sender(seed) if reverse else recipient(seed): (seed["observed_at"], 0)
+            anchor: (seed["observed_at"], 0, (seed_id,))
         }
         ordered = sorted(
-            trail, key=lambda e: (e["event_time"], e["tx_id"]), reverse=reverse
+            trail,
+            key=lambda row: (row["event_time"], row["tx_id"]),
+            reverse=reverse,
         )
-        for when, group in groupby(ordered, key=lambda e: e["event_time"]):
-            if (
-                reverse
-                and when > seed["event_time"]
-                or not reverse
-                and when < seed["event_time"]
+        for when, group in groupby(ordered, key=lambda row: row["event_time"]):
+            event_clock = seconds(when)
+            # Equal event times do not establish an ordering through which a
+            # second edge can be traversed. The seed itself is the path anchor.
+            if (reverse and event_clock >= seed_time) or (
+                not reverse and event_clock <= seed_time
             ):
                 continue
             arrivals = {}
-            for e in group:
-                a, b = (
-                    (recipient(e), sender(e)) if reverse else (sender(e), recipient(e))
-                )
-                if a not in reachable:
+            for row in group:
+                key = row["tx_id"]
+                if key == seed_id:
                     continue
-                anchor_time, depth = reachable[a]
-                at = (max(e["observed_at"], anchor_time), depth + 1)
-                key = e["tx_id"]
+                source, target = (
+                    (recipient(row), sender(row))
+                    if reverse
+                    else (sender(row), recipient(row))
+                )
+                state = reachable.get(source)
+                if state is None:
+                    continue
+                linked_at = max(row["observed_at"], state[0])
+                path = state[2] + (key,)
+                candidate = (
+                    linked_at,
+                    state[1] + 1,
+                    path,
+                    "upstream" if reverse else "downstream",
+                )
+                best[key] = min(best.get(key, candidate), candidate)
+                arrivals[target] = min(
+                    arrivals.get(target, (linked_at, state[1] + 1, path)),
+                    (linked_at, state[1] + 1, path),
+                )
                 if not reverse:
                     downstream.add(key)
-                visible_at[key] = min(visible_at.get(key, at), at)
-                arrivals[b] = min(arrivals.get(b, at), at)
-            for b, at in arrivals.items():
-                reachable[b] = min(reachable.get(b, at), at)
-    rows.sort(key=lambda e: (visible_at[e["tx_id"]], e["observed_at"], e["tx_id"]))
-    rows = [{**e, "linked_at": visible_at[e["tx_id"]][0]} for e in rows]
+            for target, state in arrivals.items():
+                reachable[target] = min(reachable.get(target, state), state)
+
+    rows = [
+        {
+            **row,
+            "source_observed_at": row.get("source_observed_at", row["observed_at"]),
+            "linked_at": best[key][0],
+            "link_depth": best[key][1],
+            "link_path": list(best[key][2]),
+            "link_direction": best[key][3],
+        }
+        for key, row in related.items()
+        if key in best
+    ]
+    rows.sort(
+        key=lambda row: (
+            row["linked_at"],
+            row["link_depth"],
+            row["observed_at"],
+            row["tx_id"],
+        )
+    )
+
+    forward_rows = [
+        row for row in trail
+        if row["tx_id"] in downstream and row["tx_id"] in best
+    ]
+    if not forward_rows:
+        forward_rows = [seed]
+    boundary_map = {}
+    for row in forward_rows:
+        endpoint = recipient(row)
+        has_later_edge = any(
+            other["tx_id"] != row["tx_id"]
+            and sender(other) == endpoint
+            and seconds(other["event_time"]) > seconds(row["event_time"])
+            for other in forward_rows
+        )
+        if has_later_edge:
+            continue
+        key = endpoint
+        disclosed = any(
+            other.get("source_bank") == endpoint[0]
+            for other in forward_rows
+        )
+        status = (
+            "DISCLOSED_TRAIL_END"
+            if disclosed
+            else "EXTERNAL_UNOBSERVED"
+            if endpoint[0] != home
+            else "HOME_LEDGER_END"
+        )
+        entry = boundary_map.setdefault(
+            key,
+            {
+                "bank": endpoint[0],
+                "account": endpoint[1],
+                "currency": endpoint[2],
+                "status": status,
+                "last_transaction_ids": [],
+            },
+        )
+        entry["last_transaction_ids"].append(row["tx_id"])
+    trail_boundaries = [
+        {
+            **entry,
+            "last_transaction_ids": sorted(set(entry["last_transaction_ids"])),
+        }
+        for _, entry in sorted(boundary_map.items())
+    ]
+
     withdrawals = [
-        e
-        for e in rows
-        if e["tx_id"] in downstream
-        and e["channel"].lower() in {"atm", "cash-out", "cash withdrawal"}
+        row
+        for row in rows
+        if row["tx_id"] in downstream
+        and row["channel"].lower() in {"atm", "cash-out", "cash withdrawal"}
     ]
     return {
         **case,
         "attribution": attribution,
         "events": rows,
+        "trail_boundaries": trail_boundaries,
         "external_banks": sorted(
-            {b for e in rows for b in (e["from_bank"], e["to_bank"]) if b != home}
+            {bank for row in rows for bank in (row["from_bank"], row["to_bank"]) if bank != home}
         ),
         "cashouts": [
             {
-                "id": e["tx_id"],
-                "event_time": e["event_time"],
-                "observed_at": e["observed_at"],
-                "lead_seconds": seconds(e["event_time"]) - seconds(case["observed_at"]),
+                "id": row["tx_id"],
+                "event_time": row["event_time"],
+                "observed_at": row["observed_at"],
+                "source_observed_at": row.get("source_observed_at", row["observed_at"]),
+                "linked_at": best[row["tx_id"]][0],
+                "link_path": list(best[row["tx_id"]][2]),
+                "lead_seconds": seconds(row["event_time"]) - seconds(case["observed_at"]),
             }
-            for e in withdrawals
+            for row in withdrawals
         ],
     }

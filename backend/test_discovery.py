@@ -137,6 +137,119 @@ class LedgerTest(unittest.TestCase):
         self.assertLess(ids.index("B-BRIDGE"), ids.index("B-ATM-1"))
         self.assertLess(row["observed_at"], row["linked_at"])
         self.assertEqual(row["linked_at"], n2[0]["observed_at"])
+        self.assertEqual(row["link_depth"], 2)
+        self.assertEqual(row["link_direction"], "downstream")
+        self.assertEqual(row["link_path"], ["ONWARD-1", "B-BRIDGE", "B-ATM-1"])
+        self.assertEqual(row["source_observed_at"], "2025-05-08T17:19:00.000000+00:00")
+        self.assertEqual(
+            trail["trail_boundaries"][0]["status"], "DISCLOSED_TRAIL_END"
+        )
+
+
+    def test_attribution_accounts_for_prior_debits_and_currency_scope(self):
+        baseline = detail(self.events, "A", self.seed)["attribution"]
+        debit = {
+            "tx_id": "PRE-1",
+            "event_time": "2025-05-08T17:01:00.000000+00:00",
+            "observed_at": "2025-05-08T17:01:00.000000+00:00",
+            "source_observed_at": "2025-05-08T17:01:00.000000+00:00",
+            "source_bank": "A",
+            "from_bank": "A",
+            "from_account": "Receipts",
+            "to_bank": "A",
+            "to_account": "Merchant",
+            "amount": "10000",
+            "currency": "INR",
+            "received": "10000",
+            "receiving_currency": "INR",
+            "payment_rail": "IMPS",
+            "channel": "transfer",
+        }
+        foreign_currency = {
+            **debit,
+            "tx_id": "FX-IN",
+            "event_time": "2025-05-08T17:02:00.000000+00:00",
+            "observed_at": "2025-05-08T17:02:00.000000+00:00",
+            "source_observed_at": "2025-05-08T17:02:00.000000+00:00",
+            "from_bank": "B",
+            "from_account": "Fx",
+            "to_bank": "A",
+            "to_account": "Receipts",
+            "amount": "1000",
+            "currency": "EUR",
+            "received": "1100",
+            "receiving_currency": "USD",
+        }
+        result = detail(self.events + [debit, foreign_currency], "A", self.seed)
+        attribution = result["attribution"]
+        self.assertEqual(attribution["currency"], "INR")
+        self.assertEqual(attribution["known_prior_debit_count"], 1)
+        self.assertEqual(attribution["known_prior_debit_amount"], "10000")
+        self.assertEqual(attribution["known_prior_credit_count"], 3)
+        self.assertEqual(attribution["status"], "BOUNDED_UNKNOWN_OPENING_BALANCE")
+        self.assertEqual(attribution["min_tainted_share"], 0)
+        self.assertAlmostEqual(attribution["max_tainted_share"], 0.225)
+        self.assertLess(attribution["fifo_share"], baseline["fifo_share"])
+        self.assertLess(attribution["pro_rata_share"], baseline["pro_rata_share"])
+
+    def test_equal_receipt_batches_are_row_order_invariant(self):
+        equal_receipt = [
+            dict(row, observed_at="2025-05-08T17:00:00.000000+00:00")
+            if row["tx_id"] in {"PAY-1", "PAY-2", "PAY-3", "PAY-4"}
+            else row
+            for row in self.events
+        ]
+        case = next(
+            item for item in discover(equal_receipt, "A")[0]
+            if item["seed"] == self.seed["seed"]
+        )
+        first = detail(equal_receipt, "A", case)
+        reversed_result = detail(equal_receipt[::-1], "A", case)
+        self.assertEqual(first["attribution"], reversed_result["attribution"])
+        self.assertEqual(
+            [
+                (row["tx_id"], row["linked_at"], row["link_path"])
+                for row in first["events"]
+            ],
+            [
+                (row["tx_id"], row["linked_at"], row["link_path"])
+                for row in reversed_result["events"]
+            ],
+        )
+
+    def test_simultaneous_account_movements_withhold_fifo_point_estimates(self):
+        source = next(row for row in self.events if row["tx_id"] == "PAY-1")
+        simultaneous = {
+            "tx_id": "SAME-TIME-DEBIT",
+            "event_time": source["event_time"],
+            "observed_at": "2025-05-08T16:55:00.000000+00:00",
+            "source_observed_at": "2025-05-08T16:55:00.000000+00:00",
+            "source_bank": "A",
+            "from_bank": "A",
+            "from_account": "Receipts",
+            "to_bank": "A",
+            "to_account": "Merchant",
+            "amount": "1000",
+            "currency": "INR",
+            "received": "1000",
+            "receiving_currency": "INR",
+            "payment_rail": "IMPS",
+            "channel": "transfer",
+        }
+        attribution = detail(self.events + [simultaneous], "A", self.seed)["attribution"]
+        self.assertEqual(attribution["estimate_status"], "AMBIGUOUS_EQUAL_EVENT_TIME")
+        self.assertIsNone(attribution["fifo_share"])
+        self.assertIsNone(attribution["pro_rata_share"])
+        self.assertEqual(attribution["min_tainted_share"], 0)
+        self.assertAlmostEqual(attribution["max_tainted_share"], 0.225)
+
+    def test_missing_attribution_source_is_reported_as_uncomputable(self):
+        case = {**self.seed, "attribution_source": "MISSING-CREDIT"}
+        attribution = detail(self.events, "A", case)["attribution"]
+        self.assertEqual(attribution["status"], "UNCOMPUTABLE")
+        self.assertEqual(attribution["reason"], "MISSING_SOURCE_CREDIT")
+        self.assertIsNone(attribution["min_tainted_share"])
+        self.assertIsNone(attribution["max_tainted_share"])
 
     def test_alert_after_cashout(self):
         late = [

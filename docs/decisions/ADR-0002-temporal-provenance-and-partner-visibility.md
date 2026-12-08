@@ -25,6 +25,8 @@ Require explicit partner-source import. A destination-bank code alone does not d
 - A later response may reveal a historical event; linked_at may be later than event/source-observation time.
 - A missing partner feed means unknown/unavailable, not proof that no downstream activity exists.
 - Synthetic fields are not a universal bank disclosure schema; each real source needs validation.
+- Each linked edge carries its deterministic transaction-ID path, hop depth, and path-availability time. Equal event-time edges are not chained because their intra-timestamp order is unknown.
+- Funds estimates are scoped to the exact account currency and disclose source/debit amounts, prior same-currency movements, minimum-opening assumptions, and reasons that point estimates or bounds cannot be computed.
 
 ## Evidence
 - [Ledger import](../../backend/services/discovery.py)
