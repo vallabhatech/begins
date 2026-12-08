@@ -55,12 +55,24 @@ def dispatch(q):
         if new:
             events = events + new
             discovered, _ = discover(events, home)
-            by_id = {item["id"]: dict(item, active=False) for item in cases}
+            discovered_ids = {item["id"] for item in discovered}
+            by_id = {}
             now = datetime.now(timezone.utc).isoformat()
             reason = "PARTNER_DISCLOSURE" if receipt["partner_received_at"] else "LEDGER_IMPORT"
+            for previous in cases:
+                active = previous["id"] in discovered_ids
+                by_id[previous["id"]] = dict(previous, active=active)
+                if not active:
+                    snapshot = detail(events, home, previous)
+                    snapshot["active"] = False
+                    history = revisions.get(previous["id"], [])
+                    next_revision = append_case_revision(history, snapshot, now, "RETRACE")
+                    if next_revision is not None:
+                        revisions[previous["id"]] = history + [next_revision]
             for item in discovered:
                 by_id[item["id"]] = dict(item, active=True)
                 snapshot = detail(events, home, item)
+                snapshot["active"] = True
                 history = revisions.get(item["id"], [])
                 next_revision = append_case_revision(history, snapshot, now, reason)
                 if next_revision is not None:

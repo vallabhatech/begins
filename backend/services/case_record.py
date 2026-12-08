@@ -123,13 +123,19 @@ def append_review_event(history, submission, case_record, recorded_at):
             "Reload the latest case record before saving."
         )
 
-    actor = str(submission.get("actor", "")).strip()
+    actor_value = submission.get("actor")
+    if not isinstance(actor_value, str):
+        raise ValueError("Actor must be a string")
+    actor = actor_value.strip()
     if not actor or len(actor) > 120:
         raise ValueError("Actor is required and must be 120 characters or fewer")
     action = submission.get("action")
-    if action not in REVIEW_ACTIONS:
+    if not isinstance(action, str) or action not in REVIEW_ACTIONS:
         raise ValueError("Unsupported review action")
-    rationale = str(submission.get("rationale", "")).strip()
+    rationale_value = submission.get("rationale")
+    if not isinstance(rationale_value, str):
+        raise ValueError("Rationale must be a string")
+    rationale = rationale_value.strip()
     if len(rationale) < 8 or len(rationale) > 4000:
         raise ValueError("Rationale must be between 8 and 4,000 characters")
 
@@ -145,7 +151,10 @@ def append_review_event(history, submission, case_record, recorded_at):
     if unknown:
         raise ValueError("Unknown evidence reference(s): " + ", ".join(unknown))
 
-    hypothesis = str(submission.get("hypothesis", "")).strip()
+    hypothesis_value = submission.get("hypothesis", "")
+    if not isinstance(hypothesis_value, str):
+        raise ValueError("Hypothesis must be a string")
+    hypothesis = hypothesis_value.strip()
     if len(hypothesis) > 2000:
         raise ValueError("Hypothesis must be 2,000 characters or fewer")
     if not evidence_refs and not hypothesis:
@@ -153,7 +162,10 @@ def append_review_event(history, submission, case_record, recorded_at):
 
     assigned_to = current["assigned_to"]
     if action == "Assign":
-        assigned_to = str(submission.get("assigned_to", "")).strip()
+        assigned_value = submission.get("assigned_to")
+        if not isinstance(assigned_value, str):
+            raise ValueError("Assignee must be a string")
+        assigned_to = assigned_value.strip()
         if not assigned_to or len(assigned_to) > 120:
             raise ValueError("Assignee is required and must be 120 characters or fewer")
     elif action == "Unassign":

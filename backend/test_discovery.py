@@ -255,6 +255,28 @@ class LedgerTest(unittest.TestCase):
                 "2025-05-08T18:03:00+00:00",
             )
 
+    def test_review_payload_rejects_malformed_types(self):
+        record = detail(self.events, "A", self.seed)
+        base = {
+            "expected_revision": 0,
+            "actor": "Analyst",
+            "action": "Escalate",
+            "rationale": "This review includes a valid rationale.",
+            "evidence_refs": [record["evidence"][0]],
+        }
+        for field, invalid in (
+            ("actor", None),
+            ("action", []),
+            ("rationale", {"text": "not a string"}),
+            ("hypothesis", ["not a string"]),
+        ):
+            submission = {**base, field: invalid}
+            with self.subTest(field=field):
+                with self.assertRaises(ValueError):
+                    append_review_event(
+                        [], submission, record, "2025-05-08T18:04:00+00:00"
+                    )
+
     def test_case_revisions_append_only_when_evidence_changes(self):
         first_detail = detail(self.events, "A", self.seed)
         first_revision = append_case_revision(
