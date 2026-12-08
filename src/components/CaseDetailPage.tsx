@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, FilePlus2, AlertCircle } from 'lucide-react';
 import { INSTITUTIONS } from '../data/mockScenarios';
 import { scrnApi, type CaseNormalizedEvidenceBundle } from '../services/scrnApi';
-import type { Case, DispositionAction } from '../types/scrn';
+import type { Case, DispositionAction, EvidenceRequestActionInput } from '../types/scrn';
+import { EvidenceRequestPanel } from './EvidenceRequestPanel';
 import {
   buildCaseSummaryTemplate,
   formatInrMinor,
@@ -103,6 +104,12 @@ export function CaseDetailPage({
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleRecordEvidenceRequestAction = async (input: EvidenceRequestActionInput) => {
+    const result = await scrnApi.recordEvidenceRequestAction(input);
+    setBundle((current) => current ? { ...current, caseItem: result.updated_case } : current);
+    onCaseUpdated(result.updated_case);
   };
 
   if (loading) {
@@ -250,6 +257,11 @@ export function CaseDetailPage({
           </span>
         </div>
       </section>
+
+      <EvidenceRequestPanel
+        caseItem={caseItem}
+        onRecordAction={handleRecordEvidenceRequestAction}
+      />
 
       {/* Main 2-column Investigation Workspace */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">

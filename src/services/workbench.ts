@@ -18,6 +18,9 @@ import type {
   Case,
   DemoScenarioId,
   Disposition,
+  EvidenceRequestAction,
+  EvidenceRequestActionInput,
+  EvidenceRequestActionResponse,
   ListCasesRequest,
   ListCasesResponse,
   ReplayRun,
@@ -29,11 +32,13 @@ import type {
   TypologyStatus,
 } from '../types/scrn';
 import {
+  buildEvidenceRequestRecommendations,
   computeDetectorMetricsForWindow,
   filterAndSortCases,
   mapDispositionToCaseStatus,
   validateCandidateSubmission,
   validateDispositionInput,
+  validateEvidenceRequestActionInput,
 } from '../utils/scrnLogic.ts';
 
 const STORAGE_KEY = 'scrn_prototype_store_v1';
@@ -201,6 +206,70 @@ export function createWorkbench(read = loadStore, write = saveStore, pause = del
     write(store);
 
     return { updated_case: updatedCase, audit_event: auditEvent };
+  },
+
+  // Record an internal evidence-request decision; this operation never contacts a partner.
+  async recordEvidenceRequestAction(
+    req: EvidenceRequestActionInput
+  ): Promise<EvidenceRequestActionResponse> {
+    await pause(140);
+    if (!req || typeof req !== 'object') {
+      throw new Error('A valid evidence-request decision payload is required.');
+    }
+    const validation = validateEvidenceRequestActionInput(req.action, req.rationale, req.actor);
+    if (!validation.valid) {
+      throw new Error(validation.error);
+    }
+
+    const store = read();
+    const idx = store.cases.findIndex((item) => item.id === req.case_id);
+    if (idx === -1) {
+      throw new Error(`Case ${req.case_id} not found.`);
+    }
+
+    const existing = store.cases[idx];
+    const recommendation = buildEvidenceRequestRecommendations(existing)
+      .find((item) => item.id === req.recommendation_id);
+    if (!recommendation) {
+      throw new Error('This evidence recommendation is no longer available for the case.');
+    }
+
+    const now = new Date().toISOString();
+    const actor = req.actor.trim();
+    const rationale = req.rationale.trim();
+    const action: EvidenceRequestAction = {
+      id: `ERQA-SIM-${crypto.randomUUID()}`,
+      case_id: req.case_id,
+      recommendation_id: recommendation.id,
+      missing_field: recommendation.missing_field,
+      provider: recommendation.provider,
+      action: req.action,
+      rationale,
+      actor,
+      created_at: now,
+      is_simulated: true,
+    };
+    const updatedCase: Case = {
+      ...existing,
+      updated_at: now,
+      last_activity_at: now,
+      evidence_request_actions: [action, ...(existing.evidence_request_actions ?? [])],
+    };
+    const auditEvent: AuditEvent = {
+      id: `AUD-SIM-${crypto.randomUUID()}`,
+      timestamp: now,
+      actor,
+      target_type: 'evidence_request',
+      target_id: req.case_id,
+      action: `Evidence request ${req.action.toLowerCase()}: ${recommendation.missing_field}`,
+      rationale,
+      is_simulated: true,
+    };
+
+    store.cases[idx] = updatedCase;
+    store.audit_events = [auditEvent, ...store.audit_events];
+    write(store);
+    return { updated_case: updatedCase, action, audit_event: auditEvent };
   },
 
   // FastAPI future endpoint: GET /api/v1/typology-candidates

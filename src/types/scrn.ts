@@ -179,6 +179,21 @@ export interface Disposition {
   is_simulated: true;
 }
 
+export type EvidenceRequestActionKind = 'Choose' | 'Defer' | 'Reject';
+
+export interface EvidenceRequestAction {
+  id: string;
+  case_id: string;
+  recommendation_id: string;
+  missing_field: string;
+  provider: string;
+  action: EvidenceRequestActionKind;
+  rationale: string;
+  actor: string;
+  created_at: string;
+  is_simulated: true;
+}
+
 export interface Case {
   id: string;
   scenario_id: DemoScenarioId;
@@ -206,6 +221,8 @@ export interface Case {
   evidence_records: EvidenceRecord[];
   signals: DetectionSignal[];
   dispositions: Disposition[];
+  /** Optional for compatibility with case records created before evidence requests existed. */
+  evidence_request_actions?: EvidenceRequestAction[];
   is_simulated: true;
 }
 
@@ -213,7 +230,7 @@ export interface AuditEvent {
   id: string;
   timestamp: string;
   actor: string;
-  target_type: 'case' | 'candidate' | 'simulator' | 'replay';
+  target_type: 'case' | 'candidate' | 'simulator' | 'replay' | 'evidence_request';
   target_id: string;
   action: string;
   rationale: string;
@@ -352,6 +369,20 @@ export interface SubmitDispositionRequest {
 
 export interface SubmitDispositionResponse {
   updated_case: Case;
+  audit_event: AuditEvent;
+}
+
+export interface EvidenceRequestActionInput {
+  case_id: string;
+  recommendation_id: string;
+  action: EvidenceRequestActionKind;
+  rationale: string;
+  actor: string;
+}
+
+export interface EvidenceRequestActionResponse {
+  updated_case: Case;
+  action: EvidenceRequestAction;
   audit_event: AuditEvent;
 }
 
