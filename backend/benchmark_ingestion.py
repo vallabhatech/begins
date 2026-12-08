@@ -98,8 +98,6 @@ def batch_csv(start, count, bank):
         timestamp = (
             epoch + timedelta(seconds=sequence)
         ).isoformat(timespec="seconds").replace("+00:00", "Z")
-        # Reuse 100k senders and beneficiaries across the 1M dataset. This
-        # exercises indexed history lookups without generating 2M profiles.
         account_key = sequence % 100000
         writer.writerow(
             [
@@ -131,8 +129,7 @@ def run_size(db, parameter, total, batch_size):
         started = time.perf_counter()
         if parameter == "?":
             db.execute("BEGIN IMMEDIATE")
-        else:
-            db.execute("BEGIN")
+        # psycopg starts a transaction automatically on the first statement.
         try:
             receipt = ingest_csv(db, parameter, home, home, "", payload)
             if receipt["accepted"] != batch_count or receipt["duplicates"]:

@@ -23,7 +23,10 @@ def main():
 
     db, parameter = connect()
     try:
-        db.execute("BEGIN")
+        # sqlite3 requires an explicit write lock before DDL/backfill. psycopg
+        # opens its transaction automatically on the first statement.
+        if parameter == "?":
+            db.execute("BEGIN IMMEDIATE")
         if args.action == "upgrade":
             migrate(db, parameter)
         else:
